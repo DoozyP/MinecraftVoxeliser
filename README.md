@@ -69,7 +69,8 @@ full, and mirrored from a left bone to its right-side partner. The generated
 schematic uses the posed geometry. OBJ and unrigged models continue to work,
 but do not expose movable bones.
 
-The Live pose camera is interactive: left-drag to rotate around the model,
+The Live pose camera is interactive: left-drag uses an arcball so the clicked
+point acts like a grab point and rotation begins from the current model pose,
 use the mouse wheel to zoom, right-drag to pan, and double-click to restore the
 default isometric view. Camera movement reuses the cached posed mesh and does
 not reload the model.

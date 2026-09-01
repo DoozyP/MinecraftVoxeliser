@@ -40,7 +40,7 @@ from mcvoxel.importers.validation import discover_models, validate_model_files
 from mcvoxel.importers.model_loader import inspect_rig
 from mcvoxel.models import PosePreset, load_palette, load_pose, save_pose
 from mcvoxel.palette_editor import PaletteEditorDialog
-from mcvoxel.pose_preview import render_pose_preview
+from mcvoxel.pose_preview import arcball_vector, camera_rotation, render_pose_preview, rotation_between
 
 PREVIEWS = (
     ("Front", "preview_front.png"),
@@ -152,16 +152,17 @@ class InteractivePosePreview(PreviewLabel):
     def __init__(self) -> None:
         super().__init__()
         self.mesh = None
-        self.yaw = 32.0
-        self.pitch = -12.0
+        self.view_rotation = camera_rotation()
         self.zoom = 1.0
         self.pan_x = 0.0
         self.pan_y = 0.0
         self._drag_position: QPoint | None = None
         self._drag_button = Qt.MouseButton.NoButton
+        self._arcball_start = None
+        self._rotation_start = None
         self.setText("Select a model to see its live pose")
         self.setToolTip(
-            "Left-drag: rotate   Mouse wheel: zoom   Right-drag: pan   Double-click: reset"
+            "Left-drag: grab and rotate   Mouse wheel: zoom   Right-drag: pan   Double-click: reset"
         )
 
     def set_mesh(self, mesh) -> None:  # type: ignore[no-untyped-def]
@@ -175,11 +176,10 @@ class InteractivePosePreview(PreviewLabel):
             self.mesh,
             max(self.width(), 320),
             max(self.height(), 240),
-            yaw_degrees=self.yaw,
-            pitch_degrees=self.pitch,
             zoom=self.zoom,
             pan_x=self.pan_x,
             pan_y=self.pan_y,
+            view_rotation=self.view_rotation,
         )
         self.set_preview_pixmap(QPixmap.fromImage(image))
 
@@ -187,6 +187,11 @@ class InteractivePosePreview(PreviewLabel):
         if event.button() in (Qt.MouseButton.LeftButton, Qt.MouseButton.RightButton):
             self._drag_position = event.position().toPoint()
             self._drag_button = event.button()
+            if event.button() == Qt.MouseButton.LeftButton:
+                self._arcball_start = arcball_vector(
+                    event.position().x(), event.position().y(), self.width(), self.height(), self.pan_x, self.pan_y
+                )
+                self._rotation_start = self.view_rotation.copy()
             event.accept()
             return
         super().mousePressEvent(event)
@@ -199,8 +204,11 @@ class InteractivePosePreview(PreviewLabel):
         delta = position - self._drag_position
         self._drag_position = position
         if self._drag_button == Qt.MouseButton.LeftButton:
-            self.yaw += delta.x() * 0.65
-            self.pitch = max(-89.0, min(89.0, self.pitch + delta.y() * 0.65))
+            current = arcball_vector(
+                event.position().x(), event.position().y(), self.width(), self.height(), self.pan_x, self.pan_y
+            )
+            if self._arcball_start is not None and self._rotation_start is not None:
+                self.view_rotation = rotation_between(self._arcball_start, current) @ self._rotation_start
         elif self._drag_button == Qt.MouseButton.RightButton:
             self.pan_x += delta.x()
             self.pan_y += delta.y()
@@ -210,6 +218,8 @@ class InteractivePosePreview(PreviewLabel):
     def mouseReleaseEvent(self, event) -> None:  # type: ignore[no-untyped-def]
         self._drag_position = None
         self._drag_button = Qt.MouseButton.NoButton
+        self._arcball_start = None
+        self._rotation_start = None
         event.accept()
 
     def wheelEvent(self, event) -> None:  # type: ignore[no-untyped-def]
@@ -219,7 +229,8 @@ class InteractivePosePreview(PreviewLabel):
         event.accept()
 
     def mouseDoubleClickEvent(self, event) -> None:  # type: ignore[no-untyped-def]
-        self.yaw, self.pitch, self.zoom = 32.0, -12.0, 1.0
+        self.view_rotation = camera_rotation()
+        self.zoom = 1.0
         self.pan_x = self.pan_y = 0.0
         self._render_camera()
         event.accept()

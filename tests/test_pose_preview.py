@@ -1,7 +1,7 @@
 import numpy as np
 import trimesh
 
-from mcvoxel.pose_preview import render_pose_preview
+from mcvoxel.pose_preview import arcball_vector, render_pose_preview, rotation_between
 
 
 def test_pose_preview_renders_mesh_to_image() -> None:
@@ -18,3 +18,11 @@ def test_pose_preview_camera_changes_projection() -> None:
     first = render_pose_preview(mesh, 200, 160, yaw_degrees=0)
     second = render_pose_preview(mesh, 200, 160, yaw_degrees=90)
     assert first != second
+
+
+def test_arcball_rotation_starts_from_clicked_model_position() -> None:
+    start = arcball_vector(100, 80, 200, 160)
+    end = arcball_vector(130, 80, 200, 160)
+    rotation = rotation_between(start, end)
+    assert np.allclose(rotation @ start, end)
+    assert np.allclose(rotation.T @ rotation, np.eye(3))
