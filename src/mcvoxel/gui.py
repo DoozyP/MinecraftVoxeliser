@@ -291,6 +291,21 @@ class MainWindow(QMainWindow):
         self.height.setRange(1, 256)
         self.height.setValue(40)
         geometry_form.addRow("Height", self.height)
+        self.voxel_mode = QComboBox()
+        self.voxel_mode.addItem("Solid (filled)", "solid")
+        self.voxel_mode.addItem("Shell (preserve gaps)", "shell")
+        self.voxel_mode.addItem("Repair then fill", "repair")
+        geometry_form.addRow("Geometry mode", self.voxel_mode)
+        self.alpha_threshold = QSpinBox()
+        self.alpha_threshold.setRange(0, 255)
+        self.alpha_threshold.setValue(16)
+        self.alpha_threshold.setToolTip("Transparent texture pixels below this value reveal the surface behind them")
+        geometry_form.addRow("Alpha cutoff", self.alpha_threshold)
+        self.max_block_types = QSpinBox()
+        self.max_block_types.setRange(0, 200)
+        self.max_block_types.setSpecialValueText("Unlimited")
+        self.max_block_types.setToolTip("Optionally reduce the number of different blocks in the final build")
+        geometry_form.addRow("Block type limit", self.max_block_types)
         self.rotations: dict[str, QComboBox] = {}
         for axis in ("X", "Y", "Z"):
             combo = QComboBox()
@@ -679,6 +694,9 @@ class MainWindow(QMainWindow):
                 "rotate_y": self._rotation("y"),
                 "rotate_z": self._rotation("z"),
                 "pose_rotations": dict(self.pose_rotations),
+                "voxel_mode": self.voxel_mode.currentData(),
+                "alpha_threshold": self.alpha_threshold.value(),
+                "max_block_types": self.max_block_types.value(),
             }
         except ValueError as exc:
             QMessageBox.warning(self, "Invalid settings", str(exc))

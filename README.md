@@ -109,6 +109,29 @@ it when targeting a different game version:
 mcvoxel convert model.obj --height 60 --output output/model --data-version 3953
 ```
 
+## Model reliability controls
+
+The converter preserves each material's own texture and UV mapping, filters
+texture samples smoothly, and respects RGBA transparency. Transparent pixels
+fall through to the nearest opaque surface, preventing eye, hair, foliage, and
+decal cards from becoming dark rectangular blocks. **Alpha cutoff** controls
+the transparency threshold (default `16`).
+
+Choose a geometry mode when a model has gaps, thin parts, or open surfaces:
+
+- **Solid** fills the model and is best for ordinary character builds.
+- **Shell** keeps only the voxelised surface and avoids joining intentional gaps.
+- **Repair then fill** fixes normals and small holes before producing a solid.
+
+The conversion log warns about transparent materials, non-watertight meshes,
+disconnected components, details smaller than one block, and source materials
+that disappear. **Block type limit** can reduce the number of materials needed
+for a build; leave it at Unlimited when colour accuracy matters most.
+
+```console
+mcvoxel convert model.glb --height 60 --voxel-mode shell --alpha-threshold 24 --max-block-types 16 --output output/model
+```
+
 The default `pokemon` palette combines concrete, wool, terracotta, quartz,
 stone, and other clean full blocks. Restrict matching or provide custom JSON:
 

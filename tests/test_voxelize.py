@@ -16,3 +16,9 @@ def test_cube_voxelizes_with_positive_bounded_coordinates() -> None:
     assert all(v.y < model.height for v in model.voxels)
     assert all(v.z < model.depth for v in model.voxels)
 
+
+def test_shell_mode_contains_fewer_blocks_than_solid_mode() -> None:
+    mesh = trimesh.creation.box(extents=(8, 8, 8))
+    solid = voxelize_mesh(mesh, "cube.obj", mode="solid")
+    shell = voxelize_mesh(mesh, "cube.obj", mode="shell")
+    assert len(shell.voxels) < len(solid.voxels)

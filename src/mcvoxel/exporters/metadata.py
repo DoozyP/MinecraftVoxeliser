@@ -16,6 +16,10 @@ def export_metadata(
     palette: str = "pokemon",
     rotation: dict[str, float] | None = None,
     pose: dict[str, object] | None = None,
+    warnings: tuple[str, ...] = (),
+    voxel_mode: str = "solid",
+    alpha_threshold: int = 16,
+    max_block_types: int = 0,
 ) -> Path:
     output_path = Path(path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -34,6 +38,10 @@ def export_metadata(
         "palette": palette,
         "rotation": rotation or {"x": 0.0, "y": 0.0, "z": 0.0},
         "pose": pose,
+        "warnings": list(warnings),
+        "voxel_mode": voxel_mode,
+        "alpha_threshold": alpha_threshold,
+        "max_block_types": max_block_types,
     }
     output_path.write_text(
         json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8"

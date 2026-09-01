@@ -37,6 +37,9 @@ def load_model(
 
     meshes = []
     material_indices: dict[str, int] = {}
+    face_uv_sets: list[np.ndarray] = []
+    texture_sources: dict[int, object] = {}
+    transparent_materials: set[int] = set()
     for node_name in sorted(loaded.graph.nodes_geometry):
         transform, geometry_name = loaded.graph[node_name]
         try:
@@ -55,6 +58,20 @@ def load_model(
             mesh.face_attributes["source_material_index"] = np.full(
                 len(mesh.faces), material_index, dtype=np.int32
             )
+            uv = getattr(mesh.visual, "uv", None)
+            if uv is not None and len(uv) == len(mesh.vertices):
+                face_uv_sets.append(np.asarray(uv, dtype=np.float64)[mesh.faces])
+            else:
+                face_uv_sets.append(np.full((len(mesh.faces), 3, 2), np.nan))
+            image = getattr(material, "baseColorTexture", None)
+            if image is None:
+                image = getattr(material, "image", None)
+            if image is not None:
+                texture_sources[material_index] = image.copy()
+                if "A" in image.getbands():
+                    alpha_min, alpha_max = image.getchannel("A").getextrema()
+                    if alpha_min < alpha_max or alpha_min < 255:
+                        transparent_materials.add(material_index)
             meshes.append(mesh)
     if not meshes:
         raise ValueError(f"Model contains no triangle meshes: {model_path}")
@@ -65,6 +82,9 @@ def load_model(
     combined.metadata["source_materials"] = {
         index: name for name, index in material_indices.items()
     }
+    combined.metadata["source_face_uv"] = np.concatenate(face_uv_sets, axis=0)
+    combined.metadata["source_textures"] = texture_sources
+    combined.metadata["transparent_material_indices"] = tuple(sorted(transparent_materials))
     return combined
 
 

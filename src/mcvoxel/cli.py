@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 import logging
 from pathlib import Path
 
@@ -11,6 +12,7 @@ from mcvoxel.exporters.schem import export_schematic
 from mcvoxel.importers.model_loader import load_model
 from mcvoxel.models import load_palette, load_pose
 from mcvoxel.processing.color_sampler import sample_model_colors
+from mcvoxel.processing.diagnostics import model_warnings
 from mcvoxel.processing.block_replacement import force_material_blocks, replace_blocks
 from mcvoxel.processing.normalize import normalize_mesh
 from mcvoxel.processing.orient import rotate_mesh
@@ -31,6 +33,18 @@ def _parser() -> argparse.ArgumentParser:
     convert.add_argument("--rotate-y", type=float, default=0.0, help="Y-axis rotation in degrees")
     convert.add_argument("--rotate-z", type=float, default=0.0, help="Z-axis rotation in degrees")
     convert.add_argument("--pose", type=Path, help="Pose preset JSON for a rigged glTF/GLB model")
+    convert.add_argument(
+        "--voxel-mode", choices=("solid", "shell", "repair"), default="solid",
+        help="Solid fill, thin surface shell, or repair before filling",
+    )
+    convert.add_argument(
+        "--alpha-threshold", type=int, default=16, metavar="0-255",
+        help="Texture alpha below this value reveals the opaque surface behind it",
+    )
+    convert.add_argument(
+        "--max-block-types", type=int, default=0, metavar="COUNT",
+        help="Limit the matched palette to the most useful block types (0 keeps all)",
+    )
     convert.add_argument(
         "--palette",
         default="pokemon",
@@ -92,6 +106,9 @@ def convert(
     material_override_specs: tuple[str, ...] = (),
     pose_path: Path | None = None,
     pose_rotations: dict[str, tuple[float, float, float]] | None = None,
+    voxel_mode: str = "solid",
+    alpha_threshold: int = 16,
+    max_block_types: int = 0,
 ) -> None:
     logger = logging.getLogger("mcvoxel")
     name = input_path.stem
@@ -105,6 +122,8 @@ def convert(
         logger.info("      pose: %s (%d rotated bones)", pose_name or "Custom", len(pose_rotations))
     mesh = load_model(input_path, pose_rotations)
     logger.info("      %s triangles", f"{len(mesh.faces):,}")
+    if not 0 <= alpha_threshold <= 255:
+        raise ValueError("Alpha threshold must be between 0 and 255")
 
     if any((rotate_x, rotate_y, rotate_z)):
         logger.info(
@@ -113,19 +132,31 @@ def convert(
         mesh = rotate_mesh(
             mesh, rotate_x=rotate_x, rotate_y=rotate_y, rotate_z=rotate_z
         )
+    warnings = model_warnings(mesh, height)
+    for warning in warnings:
+        logger.warning("      WARNING: %s", warning)
     logger.info("[2/9] Normalising to %d blocks high...", height)
     mesh = normalize_mesh(mesh, height)
 
     logger.info("[3/9] Voxelising...")
-    model = voxelize_mesh(mesh, str(input_path))
+    model = voxelize_mesh(mesh, str(input_path), mode=voxel_mode)
     logger.info(
         "      %s occupied voxels (%d x %d x %d)",
         f"{len(model.voxels):,}", model.width, model.height, model.depth,
     )
 
     logger.info("[4/9] Sampling surface texture colours...")
-    model, surface_count = sample_model_colors(mesh, model)
+    model, surface_count = sample_model_colors(
+        mesh, model, alpha_threshold=alpha_threshold
+    )
     logger.info("      %s surface voxels", f"{surface_count:,}")
+    expected_materials = set(mesh.metadata.get("source_materials", {}).values())
+    sampled_materials = {voxel.source_material for voxel in model.voxels if voxel.source_material}
+    missing_materials = sorted(expected_materials - sampled_materials)
+    if missing_materials:
+        warning = "Source materials produced no blocks: " + ", ".join(missing_materials)
+        warnings = (*warnings, warning)
+        logger.warning("      WARNING: %s", warning)
 
     logger.info("[5/9] Matching the %s Minecraft palette...", palette_name)
     palette = load_palette(palette_name)
@@ -157,6 +188,14 @@ def convert(
             ),
         )
     model = match_palette(model, palette, material_exclusions)
+    if max_block_types < 0:
+        raise ValueError("Maximum block types cannot be negative")
+    if max_block_types and len({v.minecraft_block for v in model.voxels}) > max_block_types:
+        counts = Counter(v.minecraft_block for v in model.voxels)
+        retained = {block for block, _count in counts.most_common(max_block_types)}
+        reduced_palette = tuple(entry for entry in palette if entry.block in retained)
+        model = match_palette(model, reduced_palette, material_exclusions)
+        logger.info("      palette limited to %d block types", max_block_types)
     replacements: dict[str, str] = {}
     for specification in block_replacement_specs:
         if "=" not in specification:
@@ -208,6 +247,10 @@ def convert(
         palette=palette_name,
         rotation={"x": rotate_x, "y": rotate_y, "z": rotate_z},
         pose={"name": pose_name or "Custom", "bones": pose_rotations} if pose_rotations else None,
+        warnings=warnings,
+        voxel_mode=voxel_mode,
+        alpha_threshold=alpha_threshold,
+        max_block_types=max_block_types,
     )
     preview_paths = ()
     logger.info("[9/9] Creating previews...")
@@ -239,6 +282,9 @@ def main(argv: list[str] | None = None) -> int:
                 block_replacement_specs=tuple(args.replace_block),
                 material_override_specs=tuple(args.force_block_for_material),
                 pose_path=args.pose,
+                voxel_mode=args.voxel_mode,
+                alpha_threshold=args.alpha_threshold,
+                max_block_types=args.max_block_types,
             )
     except (FileNotFoundError, ValueError) as exc:
         logging.getLogger("mcvoxel").error("ERROR: %s", exc)
