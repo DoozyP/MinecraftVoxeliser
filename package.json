@@ -1,0 +1,9 @@
+{
+  "name": "minecraft-voxelizer-tools",
+  "private": true,
+  "version": "0.3.0",
+  "description": "Local model transcoding tools for minecraft-voxelizer",
+  "dependencies": {
+    "@gltf-transform/cli": "^4.4.2"
+  }
+}

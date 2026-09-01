@@ -1,0 +1,600 @@
+from __future__ import annotations
+
+import json
+import logging
+import sys
+from pathlib import Path
+
+from PySide6.QtCore import QThread, Qt, QUrl, Signal
+from PySide6.QtGui import QDesktopServices, QDragEnterEvent, QDropEvent, QPixmap
+from PySide6.QtWidgets import (
+    QApplication,
+    QComboBox,
+    QDoubleSpinBox,
+    QFileDialog,
+    QFormLayout,
+    QGridLayout,
+    QGroupBox,
+    QHBoxLayout,
+    QInputDialog,
+    QLabel,
+    QLineEdit,
+    QMainWindow,
+    QMessageBox,
+    QPlainTextEdit,
+    QProgressBar,
+    QPushButton,
+    QSpinBox,
+    QSplitter,
+    QTabWidget,
+    QTableWidget,
+    QTableWidgetItem,
+    QTreeWidget,
+    QTreeWidgetItem,
+    QVBoxLayout,
+    QWidget,
+)
+
+from mcvoxel.cli import DEFAULT_DATA_VERSION, convert
+from mcvoxel.importers.validation import discover_models, validate_model_files
+from mcvoxel.importers.model_loader import inspect_rig
+from mcvoxel.models import PosePreset, load_palette, load_pose, save_pose
+from mcvoxel.palette_editor import PaletteEditorDialog
+
+PREVIEWS = (
+    ("Front", "preview_front.png"),
+    ("Back", "preview_back.png"),
+    ("Left", "preview_left.png"),
+    ("Right", "preview_right.png"),
+    ("Isometric", "preview_iso.png"),
+)
+
+
+class _SignalLogHandler(logging.Handler):
+    def __init__(self, signal: Signal) -> None:
+        super().__init__()
+        self.signal = signal
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self.signal.emit(self.format(record))
+
+
+class ConversionWorker(QThread):
+    message = Signal(str)
+    succeeded = Signal(str)
+    failed = Signal(str)
+
+    def __init__(self, settings: dict[str, object]) -> None:
+        super().__init__()
+        self.settings = settings
+
+    def run(self) -> None:
+        logger = logging.getLogger("mcvoxel")
+        handler = _SignalLogHandler(self.message)
+        handler.setFormatter(logging.Formatter("%(message)s"))
+        logger.addHandler(handler)
+        logger.setLevel(logging.INFO)
+        try:
+            convert(**self.settings)
+        except Exception as exc:  # GUI boundary: report importer/library failures cleanly.
+            self.failed.emit(f"{type(exc).__name__}: {exc}")
+        else:
+            self.succeeded.emit(str(self.settings["output_dir"]))
+        finally:
+            logger.removeHandler(handler)
+
+
+class PreviewLabel(QLabel):
+    def __init__(self) -> None:
+        super().__init__("Drop a model here or use Browse")
+        self.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.setMinimumSize(420, 360)
+        self.setStyleSheet("background: #eef0f3; border: 1px solid #c9ced6; color: #56606d;")
+        self._source: Path | None = None
+
+    def set_image(self, path: Path) -> None:
+        self._source = path
+        self._refresh()
+
+    def clear_image(self) -> None:
+        self._source = None
+        self.clear()
+        self.setText("Generate a preview to inspect the voxel build")
+
+    def resizeEvent(self, event) -> None:  # type: ignore[no-untyped-def]
+        super().resizeEvent(event)
+        self._refresh()
+
+    def _refresh(self) -> None:
+        if self._source and self._source.is_file():
+            pixmap = QPixmap(str(self._source))
+            self.setPixmap(
+                pixmap.scaled(
+                    self.size(),
+                    Qt.AspectRatioMode.KeepAspectRatio,
+                    Qt.TransformationMode.FastTransformation,
+                )
+            )
+
+
+class MainWindow(QMainWindow):
+    def __init__(self) -> None:
+        super().__init__()
+        self.setWindowTitle("Minecraft 3D Model Voxeliser")
+        self.resize(1180, 780)
+        self.setAcceptDrops(True)
+        self.worker: ConversionWorker | None = None
+        self.preview_labels: dict[str, PreviewLabel] = {}
+        self.pose_rotations: dict[str, tuple[float, float, float]] = {}
+        self._pose_updating = False
+        self._build_ui()
+
+    def _build_ui(self) -> None:
+        root = QWidget()
+        self.setCentralWidget(root)
+        layout = QVBoxLayout(root)
+
+        input_group = QGroupBox("Model and output")
+        input_layout = QGridLayout(input_group)
+        self.model_path = QLineEdit()
+        self.model_path.setPlaceholderText("Drop a .glb, .gltf, .obj, or a model folder")
+        browse_model = QPushButton("Browse…")
+        browse_model.clicked.connect(self._browse_model)
+        self.output_path = QLineEdit()
+        browse_output = QPushButton("Browse…")
+        browse_output.clicked.connect(self._browse_output)
+        input_layout.addWidget(QLabel("Model"), 0, 0)
+        input_layout.addWidget(self.model_path, 0, 1)
+        input_layout.addWidget(browse_model, 0, 2)
+        input_layout.addWidget(QLabel("Output"), 1, 0)
+        input_layout.addWidget(self.output_path, 1, 1)
+        input_layout.addWidget(browse_output, 1, 2)
+        self.validation_label = QLabel("Drag and drop a model or folder to begin")
+        self.validation_label.setWordWrap(True)
+        input_layout.addWidget(self.validation_label, 2, 1, 1, 2)
+        layout.addWidget(input_group)
+
+        settings_row = QHBoxLayout()
+        geometry_group = QGroupBox("Geometry")
+        geometry_form = QFormLayout(geometry_group)
+        self.height = QSpinBox()
+        self.height.setRange(1, 256)
+        self.height.setValue(40)
+        geometry_form.addRow("Height", self.height)
+        self.rotations: dict[str, QComboBox] = {}
+        for axis in ("X", "Y", "Z"):
+            combo = QComboBox()
+            combo.setEditable(True)
+            combo.addItems(["-180", "-90", "0", "90", "180"])
+            combo.setCurrentText("0")
+            self.rotations[axis.lower()] = combo
+            geometry_form.addRow(f"Rotate {axis}", combo)
+        settings_row.addWidget(geometry_group)
+
+        palette_group = QGroupBox("Block palette")
+        palette_form = QFormLayout(palette_group)
+        self.palette = QComboBox()
+        self.palette.addItems(["pokemon", "concrete", "wool", "terracotta"])
+        palette_row = QWidget()
+        palette_row_layout = QHBoxLayout(palette_row)
+        palette_row_layout.setContentsMargins(0, 0, 0, 0)
+        palette_row_layout.addWidget(self.palette, 1)
+        edit_palette = QPushButton("Edit…")
+        edit_palette.clicked.connect(self._edit_palette)
+        load_custom_palette = QPushButton("Load…")
+        load_custom_palette.clicked.connect(self._load_custom_palette)
+        palette_row_layout.addWidget(edit_palette)
+        palette_row_layout.addWidget(load_custom_palette)
+        self.global_exclusions = QLineEdit()
+        self.global_exclusions.setPlaceholderText("minecraft:prismarine, minecraft:deepslate")
+        self.material_exclusions = QLineEdit()
+        self.material_exclusions.setPlaceholderText("Material_63=minecraft:prismarine")
+        self.replacements = QLineEdit()
+        self.replacements.setPlaceholderText("minecraft:prismarine=minecraft:green_wool")
+        self.material_overrides = QLineEdit()
+        self.material_overrides.setPlaceholderText("Material #37=minecraft:cyan_concrete")
+        palette_form.addRow("Palette", palette_row)
+        palette_form.addRow("Exclude blocks", self.global_exclusions)
+        palette_form.addRow("Material rules", self.material_exclusions)
+        palette_form.addRow("Replace blocks", self.replacements)
+        palette_form.addRow("Force material", self.material_overrides)
+        settings_row.addWidget(palette_group, 1)
+        layout.addLayout(settings_row)
+
+        pose_group = QGroupBox("Pose (rigged GLB/glTF models)")
+        pose_layout = QHBoxLayout(pose_group)
+        self.bone_tree = QTreeWidget()
+        self.bone_tree.setHeaderLabel("Bones — select one to rotate")
+        self.bone_tree.setMinimumHeight(120)
+        self.bone_tree.currentItemChanged.connect(self._bone_selected)
+        pose_layout.addWidget(self.bone_tree, 1)
+        pose_controls = QFormLayout()
+        self.bone_rotations: dict[str, QDoubleSpinBox] = {}
+        for axis in ("x", "y", "z"):
+            spin = QDoubleSpinBox()
+            spin.setRange(-180.0, 180.0)
+            spin.setSingleStep(5.0)
+            spin.setSuffix("°")
+            spin.valueChanged.connect(self._bone_rotation_changed)
+            self.bone_rotations[axis] = spin
+            pose_controls.addRow(f"Bone {axis.upper()}", spin)
+        pose_buttons = QHBoxLayout()
+        for text, callback in (
+            ("Load pose…", self._load_pose), ("Save pose…", self._save_pose),
+            ("Mirror", self._mirror_selected_bone), ("Reset bone", self._reset_selected_bone),
+            ("Reset all", self._reset_pose),
+        ):
+            button = QPushButton(text)
+            button.clicked.connect(callback)
+            pose_buttons.addWidget(button)
+        pose_controls.addRow(pose_buttons)
+        pose_layout.addLayout(pose_controls, 1)
+        layout.addWidget(pose_group)
+
+        actions = QHBoxLayout()
+        self.convert_button = QPushButton("Generate preview and schematic")
+        self.convert_button.setDefault(True)
+        self.convert_button.clicked.connect(self._start_conversion)
+        self.open_output_button = QPushButton("Open output folder")
+        self.open_output_button.clicked.connect(self._open_output)
+        self.open_output_button.setEnabled(False)
+        self.progress = QProgressBar()
+        self.progress.setRange(0, 100)
+        self.progress.setValue(0)
+        actions.addWidget(self.convert_button)
+        actions.addWidget(self.open_output_button)
+        actions.addWidget(self.progress, 1)
+        layout.addLayout(actions)
+
+        splitter = QSplitter(Qt.Orientation.Horizontal)
+        self.preview_tabs = QTabWidget()
+        for title, filename in PREVIEWS:
+            label = PreviewLabel()
+            self.preview_labels[filename] = label
+            self.preview_tabs.addTab(label, title)
+        splitter.addWidget(self.preview_tabs)
+
+        results = QWidget()
+        results_layout = QVBoxLayout(results)
+        results_layout.addWidget(QLabel("Exported materials"))
+        self.material_table = QTableWidget(0, 2)
+        self.material_table.setHorizontalHeaderLabels(["Minecraft block", "Count"])
+        self.material_table.horizontalHeader().setStretchLastSection(True)
+        self.material_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        results_layout.addWidget(self.material_table, 2)
+        material_actions = QHBoxLayout()
+        exclude_selected = QPushButton("Exclude selected")
+        exclude_selected.clicked.connect(self._exclude_selected)
+        replace_selected = QPushButton("Replace selected…")
+        replace_selected.clicked.connect(self._replace_selected)
+        material_actions.addWidget(exclude_selected)
+        material_actions.addWidget(replace_selected)
+        results_layout.addLayout(material_actions)
+        results_layout.addWidget(QLabel("Conversion log"))
+        self.log = QPlainTextEdit()
+        self.log.setReadOnly(True)
+        results_layout.addWidget(self.log, 1)
+        splitter.addWidget(results)
+        splitter.setSizes([700, 420])
+        layout.addWidget(splitter, 1)
+
+    @staticmethod
+    def _comma_values(value: str) -> tuple[str, ...]:
+        return tuple(item.strip() for item in value.split(",") if item.strip())
+
+    def dragEnterEvent(self, event: QDragEnterEvent) -> None:
+        if event.mimeData().hasUrls():
+            event.acceptProposedAction()
+
+    def dropEvent(self, event: QDropEvent) -> None:
+        local_paths = [Path(url.toLocalFile()) for url in event.mimeData().urls() if url.isLocalFile()]
+        if local_paths:
+            self._accept_dropped_path(local_paths[0])
+            event.acceptProposedAction()
+
+    def _accept_dropped_path(self, path: Path) -> None:
+        models = discover_models(path)
+        if not models:
+            QMessageBox.warning(self, "No model found", "No supported model was found in that location.")
+            return
+        selected = models[0]
+        if len(models) > 1:
+            labels = [str(model.relative_to(path)) if path.is_dir() else str(model) for model in models]
+            choice, accepted = QInputDialog.getItem(
+                self, "Select model", "Multiple models were found:", labels, editable=False
+            )
+            if not accepted:
+                return
+            selected = models[labels.index(choice)]
+        self._set_model(selected)
+
+    def _browse_model(self) -> None:
+        filename, _ = QFileDialog.getOpenFileName(
+            self,
+            "Select 3D model",
+            str(Path.cwd() / "input"),
+            "3D models (*.glb *.gltf *.obj)",
+        )
+        if filename:
+            self._set_model(Path(filename))
+
+    def _set_model(self, path: Path) -> None:
+        path = path.resolve()
+        self.model_path.setText(str(path))
+        self.output_path.setText(str((Path.cwd() / "output" / f"{path.stem}-gui").resolve()))
+        result = validate_model_files(path)
+        if result.missing:
+            message = "Missing required files:\n" + "\n".join(str(item) for item in result.missing)
+            self.validation_label.setText(message)
+            self.validation_label.setStyleSheet("color: #b42318;")
+            self.convert_button.setEnabled(False)
+        else:
+            message = "Model package is ready"
+            if result.warnings:
+                message += " — " + "; ".join(result.warnings)
+            self.validation_label.setText(message)
+            self.validation_label.setStyleSheet("color: #16794b;")
+            self.convert_button.setEnabled(True)
+        for label in self.preview_labels.values():
+            label.clear_image()
+        self._load_rig(path)
+
+    def _load_rig(self, path: Path) -> None:
+        self.bone_tree.clear()
+        self.pose_rotations.clear()
+        try:
+            rig = inspect_rig(path) if path.suffix.lower() in {".glb", ".gltf"} else None
+        except Exception as exc:
+            self.bone_tree.setHeaderLabel(f"Skeleton unavailable: {exc}")
+            return
+        if not rig:
+            self.bone_tree.setHeaderLabel("This model has no movable skeleton")
+            return
+        self.bone_tree.setHeaderLabel(f"Bones ({len(rig.bones)}) — select one to rotate")
+        items = {bone.name: QTreeWidgetItem([bone.name]) for bone in rig.bones}
+        for bone in rig.bones:
+            if bone.parent in items:
+                items[bone.parent].addChild(items[bone.name])
+            else:
+                self.bone_tree.addTopLevelItem(items[bone.name])
+        self.bone_tree.expandToDepth(1)
+
+    def _selected_bone(self) -> str | None:
+        item = self.bone_tree.currentItem()
+        return item.text(0) if item else None
+
+    def _bone_selected(self, current, _previous) -> None:  # type: ignore[no-untyped-def]
+        values = self.pose_rotations.get(current.text(0), (0.0, 0.0, 0.0)) if current else (0, 0, 0)
+        self._pose_updating = True
+        for axis, value in zip(("x", "y", "z"), values):
+            self.bone_rotations[axis].setValue(value)
+        self._pose_updating = False
+
+    def _bone_rotation_changed(self) -> None:
+        bone = self._selected_bone()
+        if not bone or self._pose_updating:
+            return
+        values = tuple(self.bone_rotations[a].value() for a in ("x", "y", "z"))
+        if any(values):
+            self.pose_rotations[bone] = values
+        else:
+            self.pose_rotations.pop(bone, None)
+
+    def _reset_selected_bone(self) -> None:
+        bone = self._selected_bone()
+        if bone:
+            self.pose_rotations.pop(bone, None)
+            self._bone_selected(self.bone_tree.currentItem(), None)
+
+    def _reset_pose(self) -> None:
+        self.pose_rotations.clear()
+        self._bone_selected(self.bone_tree.currentItem(), None)
+
+    @staticmethod
+    def _mirror_name(name: str) -> str | None:
+        pairs = (("Left", "Right"), ("left", "right"), (".L", ".R"), ("_L", "_R"))
+        for left, right in pairs:
+            if left in name:
+                return name.replace(left, right, 1)
+            if right in name:
+                return name.replace(right, left, 1)
+        if name.startswith("L"):
+            return "R" + name[1:]
+        if name.startswith("R"):
+            return "L" + name[1:]
+        return None
+
+    def _mirror_selected_bone(self) -> None:
+        bone = self._selected_bone()
+        target = self._mirror_name(bone) if bone else None
+        iterator = self.bone_tree.findItems(target or "", Qt.MatchFlag.MatchExactly | Qt.MatchFlag.MatchRecursive)
+        if not bone or not target or not iterator:
+            QMessageBox.information(self, "Mirror pose", "No matching left/right bone was found.")
+            return
+        x, y, z = self.pose_rotations.get(bone, (0.0, 0.0, 0.0))
+        self.pose_rotations[target] = (x, -y, -z)
+        self.bone_tree.setCurrentItem(iterator[0])
+
+    def _load_pose(self) -> None:
+        filename, _ = QFileDialog.getOpenFileName(self, "Load pose", str(Path.cwd()), "Pose JSON (*.json)")
+        if not filename:
+            return
+        try:
+            pose = load_pose(filename)
+            known = {item.text(0) for item in self.bone_tree.findItems("*", Qt.MatchFlag.MatchWildcard | Qt.MatchFlag.MatchRecursive)}
+            unknown = set(pose.rotations) - known
+            if unknown:
+                raise ValueError("Unknown bones: " + ", ".join(sorted(unknown)))
+            self.pose_rotations = dict(pose.rotations)
+            self._bone_selected(self.bone_tree.currentItem(), None)
+        except (OSError, ValueError, json.JSONDecodeError) as exc:
+            QMessageBox.warning(self, "Unable to load pose", str(exc))
+
+    def _save_pose(self) -> None:
+        filename, _ = QFileDialog.getSaveFileName(self, "Save pose", str(Path.cwd() / "pose.json"), "Pose JSON (*.json)")
+        if filename:
+            save_pose(PosePreset(Path(filename).stem, dict(self.pose_rotations)), filename)
+
+    def _browse_output(self) -> None:
+        directory = QFileDialog.getExistingDirectory(
+            self, "Select output folder", self.output_path.text() or str(Path.cwd() / "output")
+        )
+        if directory:
+            self.output_path.setText(directory)
+
+    def _rotation(self, axis: str) -> float:
+        try:
+            return float(self.rotations[axis].currentText())
+        except ValueError as exc:
+            raise ValueError(f"Rotation {axis.upper()} must be a number") from exc
+
+    def _palette_value(self) -> str:
+        return str(self.palette.currentData() or self.palette.currentText())
+
+    def _add_custom_palette(self, path: Path) -> None:
+        resolved = str(path.resolve())
+        for index in range(self.palette.count()):
+            if self.palette.itemData(index) == resolved:
+                self.palette.setCurrentIndex(index)
+                return
+        self.palette.addItem(f"Custom: {path.stem}", resolved)
+        self.palette.setCurrentIndex(self.palette.count() - 1)
+
+    def _edit_palette(self) -> None:
+        try:
+            source = self._palette_value()
+            load_palette(source)
+        except ValueError as exc:
+            QMessageBox.warning(self, "Unable to load palette", str(exc))
+            return
+        dialog = PaletteEditorDialog(source, self)
+        if dialog.exec() and dialog.saved_path:
+            self._add_custom_palette(dialog.saved_path)
+
+    def _load_custom_palette(self) -> None:
+        filename, _ = QFileDialog.getOpenFileName(
+            self,
+            "Load custom Minecraft palette",
+            str(Path.cwd() / "config" / "palettes"),
+            "JSON palette (*.json)",
+        )
+        if not filename:
+            return
+        try:
+            load_palette(filename)
+        except (OSError, ValueError, json.JSONDecodeError) as exc:
+            QMessageBox.warning(self, "Unable to load palette", str(exc))
+            return
+        self._add_custom_palette(Path(filename))
+
+    def _start_conversion(self) -> None:
+        if self.worker and self.worker.isRunning():
+            return
+        model = Path(self.model_path.text())
+        validation = validate_model_files(model)
+        if not validation.valid:
+            self._set_model(model)
+            return
+        try:
+            settings: dict[str, object] = {
+                "input_path": model,
+                "output_dir": Path(self.output_path.text()),
+                "height": self.height.value(),
+                "data_version": DEFAULT_DATA_VERSION,
+                "palette_name": self._palette_value(),
+                "previews": True,
+                "excluded_blocks": self._comma_values(self.global_exclusions.text()),
+                "material_exclusion_specs": self._comma_values(self.material_exclusions.text()),
+                "block_replacement_specs": self._comma_values(self.replacements.text()),
+                "material_override_specs": self._comma_values(self.material_overrides.text()),
+                "rotate_x": self._rotation("x"),
+                "rotate_y": self._rotation("y"),
+                "rotate_z": self._rotation("z"),
+                "pose_rotations": dict(self.pose_rotations),
+            }
+        except ValueError as exc:
+            QMessageBox.warning(self, "Invalid settings", str(exc))
+            return
+        self.log.clear()
+        self.material_table.setRowCount(0)
+        self.progress.setRange(0, 0)
+        self.convert_button.setEnabled(False)
+        self.open_output_button.setEnabled(False)
+        self.worker = ConversionWorker(settings)
+        self.worker.message.connect(self.log.appendPlainText)
+        self.worker.failed.connect(self._conversion_failed)
+        self.worker.succeeded.connect(self._conversion_succeeded)
+        self.worker.start()
+
+    def _conversion_failed(self, message: str) -> None:
+        self.progress.setRange(0, 100)
+        self.progress.setValue(0)
+        self.convert_button.setEnabled(True)
+        self.log.appendPlainText(f"ERROR: {message}")
+        QMessageBox.critical(self, "Conversion failed", message)
+
+    def _conversion_succeeded(self, output: str) -> None:
+        output_dir = Path(output)
+        self.progress.setRange(0, 100)
+        self.progress.setValue(100)
+        self.convert_button.setEnabled(True)
+        self.open_output_button.setEnabled(True)
+        for _title, filename in PREVIEWS:
+            self.preview_labels[filename].set_image(output_dir / filename)
+        materials_path = output_dir / "materials.json"
+        if materials_path.is_file():
+            counts = json.loads(materials_path.read_text(encoding="utf-8"))
+            self.material_table.setRowCount(len(counts))
+            for row, (block, count) in enumerate(counts.items()):
+                self.material_table.setItem(row, 0, QTableWidgetItem(block))
+                count_item = QTableWidgetItem(f"{count:,}")
+                count_item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                self.material_table.setItem(row, 1, count_item)
+            self.material_table.resizeColumnsToContents()
+        self.preview_tabs.setCurrentIndex(4)
+
+    def _selected_block(self) -> str | None:
+        row = self.material_table.currentRow()
+        item = self.material_table.item(row, 0) if row >= 0 else None
+        return item.text() if item else None
+
+    def _exclude_selected(self) -> None:
+        block = self._selected_block()
+        if not block:
+            return
+        values = list(self._comma_values(self.global_exclusions.text()))
+        if block not in values:
+            values.append(block)
+        self.global_exclusions.setText(", ".join(values))
+
+    def _replace_selected(self) -> None:
+        block = self._selected_block()
+        if not block:
+            return
+        replacement, accepted = QInputDialog.getText(
+            self, "Replace Minecraft block", f"Replace {block} with:", text="minecraft:green_wool"
+        )
+        if accepted and replacement.strip():
+            values = list(self._comma_values(self.replacements.text()))
+            values.append(f"{block}={replacement.strip()}")
+            self.replacements.setText(", ".join(values))
+
+    def _open_output(self) -> None:
+        output = Path(self.output_path.text())
+        output.mkdir(parents=True, exist_ok=True)
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(output.resolve())))
+
+
+def main(argv: list[str] | None = None) -> int:
+    arguments = list(sys.argv if argv is None else argv)
+    app = QApplication(arguments)
+    app.setApplicationName("Minecraft 3D Model Voxeliser")
+    window = MainWindow()
+    window.show()
+    if len(arguments) > 1:
+        window._accept_dropped_path(Path(arguments[1]))
+    return app.exec()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

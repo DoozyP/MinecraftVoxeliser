@@ -1,0 +1,30 @@
+from pathlib import Path
+
+from mcvoxel.importers.model_loader import inspect_rig, load_model
+from mcvoxel.models import PosePreset, load_pose, save_pose
+
+
+def test_pose_json_round_trip(tmp_path: Path) -> None:
+    expected = PosePreset("Wave", {"LArm": (10.0, -20.0, 35.0)})
+    path = save_pose(expected, tmp_path / "wave.json")
+    assert load_pose(path) == expected
+
+
+def test_pokemon_api_models_expose_reusable_rigs() -> None:
+    model_root = Path(r"C:\Users\joshn\Documents\Repo\Pokemon\assets-main\models\opt\regular")
+    for number, minimum_bones in ((5, 30), (8, 30)):
+        path = model_root / f"{number}.glb"
+        if not path.is_file():
+            continue
+        rig = inspect_rig(path)
+        assert rig is not None
+        assert len(rig.bones) >= minimum_bones
+
+
+def test_zero_pose_preserves_model_bounds() -> None:
+    path = Path(r"C:\Users\joshn\Documents\Repo\Pokemon\assets-main\models\opt\regular\5.glb")
+    if not path.is_file():
+        return
+    resting = load_model(path)
+    posed = load_model(path, {"LArm": (0.0, 0.0, 0.0)})
+    assert abs(resting.bounds - posed.bounds).max() < 0.00001

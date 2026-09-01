@@ -1,0 +1,7 @@
+{
+  "name": "Charmeleon wave",
+  "bones": {
+    "LArm": [0.0, 0.0, 35.0],
+    "LForeArm": [0.0, 0.0, 45.0]
+  }
+}

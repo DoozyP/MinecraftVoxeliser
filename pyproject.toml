@@ -1,0 +1,35 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "minecraft-voxelizer"
+version = "0.3.0"
+description = "Convert 3D models into Minecraft Sponge schematics"
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "MIT" }
+authors = [{ name = "Minecraft Voxelizer contributors" }]
+dependencies = [
+  "nbtlib>=2.0,<3",
+  "numpy>=2.0,<3",
+  "Pillow>=10.4,<13",
+  "pygltflib>=1.16,<2",
+  "PySide6>=6.8,<7",
+  "scipy>=1.14,<2",
+  "trimesh>=4.4,<5",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8.3,<9"]
+
+[project.scripts]
+mcvoxel = "mcvoxel.cli:main"
+mcvoxel-gui = "mcvoxel.gui:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/mcvoxel"]
+
+[tool.pytest.ini_options]
+addopts = "-q"
+testpaths = ["tests"]
