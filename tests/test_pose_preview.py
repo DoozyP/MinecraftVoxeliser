@@ -11,3 +11,10 @@ def test_pose_preview_renders_mesh_to_image() -> None:
     assert image.width() == 320
     assert image.height() == 240
     assert image.pixelColor(160, 120).name() != "#eef0f3"
+
+
+def test_pose_preview_camera_changes_projection() -> None:
+    mesh = trimesh.creation.box(extents=(1.0, 2.0, 3.0))
+    first = render_pose_preview(mesh, 200, 160, yaw_degrees=0)
+    second = render_pose_preview(mesh, 200, 160, yaw_degrees=90)
+    assert first != second

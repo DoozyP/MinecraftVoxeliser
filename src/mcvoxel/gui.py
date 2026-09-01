@@ -5,7 +5,7 @@ import logging
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QThread, QTimer, Qt, QUrl, Signal
+from PySide6.QtCore import QPoint, QThread, QTimer, Qt, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QDragEnterEvent, QDropEvent, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
@@ -98,8 +98,7 @@ class PosePreviewWorker(QThread):
         try:
             from mcvoxel.importers.model_loader import load_model
 
-            mesh = load_model(self.model, self.rotations)
-            self.succeeded.emit(render_pose_preview(mesh))
+            self.succeeded.emit(load_model(self.model, self.rotations))
         except Exception as exc:
             self.failed.emit(f"{type(exc).__name__}: {exc}")
 
@@ -147,6 +146,88 @@ class PreviewLabel(QLabel):
                 Qt.TransformationMode.SmoothTransformation,
             )
         )
+
+
+class InteractivePosePreview(PreviewLabel):
+    def __init__(self) -> None:
+        super().__init__()
+        self.mesh = None
+        self.yaw = 32.0
+        self.pitch = -12.0
+        self.zoom = 1.0
+        self.pan_x = 0.0
+        self.pan_y = 0.0
+        self._drag_position: QPoint | None = None
+        self._drag_button = Qt.MouseButton.NoButton
+        self.setText("Select a model to see its live pose")
+        self.setToolTip(
+            "Left-drag: rotate   Mouse wheel: zoom   Right-drag: pan   Double-click: reset"
+        )
+
+    def set_mesh(self, mesh) -> None:  # type: ignore[no-untyped-def]
+        self.mesh = mesh
+        self._render_camera()
+
+    def _render_camera(self) -> None:
+        if self.mesh is None:
+            return
+        image = render_pose_preview(
+            self.mesh,
+            max(self.width(), 320),
+            max(self.height(), 240),
+            yaw_degrees=self.yaw,
+            pitch_degrees=self.pitch,
+            zoom=self.zoom,
+            pan_x=self.pan_x,
+            pan_y=self.pan_y,
+        )
+        self.set_preview_pixmap(QPixmap.fromImage(image))
+
+    def mousePressEvent(self, event) -> None:  # type: ignore[no-untyped-def]
+        if event.button() in (Qt.MouseButton.LeftButton, Qt.MouseButton.RightButton):
+            self._drag_position = event.position().toPoint()
+            self._drag_button = event.button()
+            event.accept()
+            return
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event) -> None:  # type: ignore[no-untyped-def]
+        if self._drag_position is None:
+            super().mouseMoveEvent(event)
+            return
+        position = event.position().toPoint()
+        delta = position - self._drag_position
+        self._drag_position = position
+        if self._drag_button == Qt.MouseButton.LeftButton:
+            self.yaw += delta.x() * 0.65
+            self.pitch = max(-89.0, min(89.0, self.pitch + delta.y() * 0.65))
+        elif self._drag_button == Qt.MouseButton.RightButton:
+            self.pan_x += delta.x()
+            self.pan_y += delta.y()
+        self._render_camera()
+        event.accept()
+
+    def mouseReleaseEvent(self, event) -> None:  # type: ignore[no-untyped-def]
+        self._drag_position = None
+        self._drag_button = Qt.MouseButton.NoButton
+        event.accept()
+
+    def wheelEvent(self, event) -> None:  # type: ignore[no-untyped-def]
+        steps = event.angleDelta().y() / 120.0
+        self.zoom = max(0.2, min(5.0, self.zoom * (1.12**steps)))
+        self._render_camera()
+        event.accept()
+
+    def mouseDoubleClickEvent(self, event) -> None:  # type: ignore[no-untyped-def]
+        self.yaw, self.pitch, self.zoom = 32.0, -12.0, 1.0
+        self.pan_x = self.pan_y = 0.0
+        self._render_camera()
+        event.accept()
+
+    def resizeEvent(self, event) -> None:  # type: ignore[no-untyped-def]
+        super().resizeEvent(event)
+        if self.mesh is not None:
+            self._render_camera()
 
 
 class MainWindow(QMainWindow):
@@ -290,8 +371,7 @@ class MainWindow(QMainWindow):
             label = PreviewLabel()
             self.preview_labels[filename] = label
             self.preview_tabs.addTab(label, title)
-        self.pose_preview_label = PreviewLabel()
-        self.pose_preview_label.setText("Select a model to see its live pose")
+        self.pose_preview_label = InteractivePosePreview()
         self.preview_tabs.addTab(self.pose_preview_label, "Live pose")
         splitter.addWidget(self.preview_tabs)
 
@@ -499,8 +579,8 @@ class MainWindow(QMainWindow):
         self.pose_preview_worker.finished.connect(self._pose_preview_finished)
         self.pose_preview_worker.start()
 
-    def _pose_preview_ready(self, image) -> None:  # type: ignore[no-untyped-def]
-        self.pose_preview_label.set_preview_pixmap(QPixmap.fromImage(image))
+    def _pose_preview_ready(self, mesh) -> None:  # type: ignore[no-untyped-def]
+        self.pose_preview_label.set_mesh(mesh)
         self.preview_tabs.setCurrentWidget(self.pose_preview_label)
 
     def _pose_preview_failed(self, message: str) -> None:

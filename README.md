@@ -69,6 +69,11 @@ full, and mirrored from a left bone to its right-side partner. The generated
 schematic uses the posed geometry. OBJ and unrigged models continue to work,
 but do not expose movable bones.
 
+The Live pose camera is interactive: left-drag to rotate around the model,
+use the mouse wheel to zoom, right-drag to pan, and double-click to restore the
+default isometric view. Camera movement reuses the cached posed mesh and does
+not reload the model.
+
 Use **Force material** when a small source material (for example an iris) must
 always use one Minecraft block. Enter rules such as
 `Material #37=minecraft:cyan_concrete`. Unlike repeated exclusions, this cannot
