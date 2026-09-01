@@ -60,7 +60,10 @@ access. Selecting an exported material enables quick exclusion or replacement
 before regenerating the model.
 
 Rigged GLB/glTF models also show a **Pose** panel. Select a bone in the tree,
-adjust its X/Y/Z rotation, then generate the normal voxel preview. Poses can be
+adjust its X/Y/Z rotation, and the **Live pose** tab refreshes automatically
+after a short pause. This fast shaded-mesh preview does not voxelise or export
+the model, so it can be used while posing. Generate the normal Minecraft
+preview when the pose is ready. Poses can be
 saved as JSON, loaded onto another copy of the same rig, reset per bone or in
 full, and mirrored from a left bone to its right-side partner. The generated
 schematic uses the posed geometry. OBJ and unrigged models continue to work,

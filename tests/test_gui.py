@@ -18,7 +18,7 @@ def test_main_window_accepts_a_complete_model_package() -> None:
         window._set_model(model)
         assert window.convert_button.isEnabled()
         assert window.model_path.text().endswith("scene.gltf")
-    assert window.preview_tabs.count() == 5
+    assert window.preview_tabs.count() == 6
     assert window.height.value() == 40
     window.close()
     app.processEvents()

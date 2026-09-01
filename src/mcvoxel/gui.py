@@ -5,7 +5,7 @@ import logging
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QThread, Qt, QUrl, Signal
+from PySide6.QtCore import QThread, QTimer, Qt, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QDragEnterEvent, QDropEvent, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
@@ -40,6 +40,7 @@ from mcvoxel.importers.validation import discover_models, validate_model_files
 from mcvoxel.importers.model_loader import inspect_rig
 from mcvoxel.models import PosePreset, load_palette, load_pose, save_pose
 from mcvoxel.palette_editor import PaletteEditorDialog
+from mcvoxel.pose_preview import render_pose_preview
 
 PREVIEWS = (
     ("Front", "preview_front.png"),
@@ -84,6 +85,25 @@ class ConversionWorker(QThread):
             logger.removeHandler(handler)
 
 
+class PosePreviewWorker(QThread):
+    succeeded = Signal(object)
+    failed = Signal(str)
+
+    def __init__(self, model: Path, rotations: dict[str, tuple[float, float, float]]) -> None:
+        super().__init__()
+        self.model = model
+        self.rotations = rotations
+
+    def run(self) -> None:
+        try:
+            from mcvoxel.importers.model_loader import load_model
+
+            mesh = load_model(self.model, self.rotations)
+            self.succeeded.emit(render_pose_preview(mesh))
+        except Exception as exc:
+            self.failed.emit(f"{type(exc).__name__}: {exc}")
+
+
 class PreviewLabel(QLabel):
     def __init__(self) -> None:
         super().__init__("Drop a model here or use Browse")
@@ -91,13 +111,21 @@ class PreviewLabel(QLabel):
         self.setMinimumSize(420, 360)
         self.setStyleSheet("background: #eef0f3; border: 1px solid #c9ced6; color: #56606d;")
         self._source: Path | None = None
+        self._pixmap: QPixmap | None = None
 
     def set_image(self, path: Path) -> None:
         self._source = path
+        self._pixmap = None
+        self._refresh()
+
+    def set_preview_pixmap(self, pixmap: QPixmap) -> None:
+        self._source = None
+        self._pixmap = pixmap
         self._refresh()
 
     def clear_image(self) -> None:
         self._source = None
+        self._pixmap = None
         self.clear()
         self.setText("Generate a preview to inspect the voxel build")
 
@@ -108,13 +136,17 @@ class PreviewLabel(QLabel):
     def _refresh(self) -> None:
         if self._source and self._source.is_file():
             pixmap = QPixmap(str(self._source))
-            self.setPixmap(
-                pixmap.scaled(
-                    self.size(),
-                    Qt.AspectRatioMode.KeepAspectRatio,
-                    Qt.TransformationMode.FastTransformation,
-                )
+        elif self._pixmap is not None:
+            pixmap = self._pixmap
+        else:
+            return
+        self.setPixmap(
+            pixmap.scaled(
+                self.size(),
+                Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation,
             )
+        )
 
 
 class MainWindow(QMainWindow):
@@ -127,6 +159,12 @@ class MainWindow(QMainWindow):
         self.preview_labels: dict[str, PreviewLabel] = {}
         self.pose_rotations: dict[str, tuple[float, float, float]] = {}
         self._pose_updating = False
+        self.pose_preview_worker: PosePreviewWorker | None = None
+        self._pose_preview_pending = False
+        self.pose_preview_timer = QTimer(self)
+        self.pose_preview_timer.setSingleShot(True)
+        self.pose_preview_timer.setInterval(300)
+        self.pose_preview_timer.timeout.connect(self._start_pose_preview)
         self._build_ui()
 
     def _build_ui(self) -> None:
@@ -252,6 +290,9 @@ class MainWindow(QMainWindow):
             label = PreviewLabel()
             self.preview_labels[filename] = label
             self.preview_tabs.addTab(label, title)
+        self.pose_preview_label = PreviewLabel()
+        self.pose_preview_label.setText("Select a model to see its live pose")
+        self.preview_tabs.addTab(self.pose_preview_label, "Live pose")
         splitter.addWidget(self.preview_tabs)
 
         results = QWidget()
@@ -338,6 +379,7 @@ class MainWindow(QMainWindow):
         for label in self.preview_labels.values():
             label.clear_image()
         self._load_rig(path)
+        self._schedule_pose_preview()
 
     def _load_rig(self, path: Path) -> None:
         self.bone_tree.clear()
@@ -379,16 +421,19 @@ class MainWindow(QMainWindow):
             self.pose_rotations[bone] = values
         else:
             self.pose_rotations.pop(bone, None)
+        self._schedule_pose_preview()
 
     def _reset_selected_bone(self) -> None:
         bone = self._selected_bone()
         if bone:
             self.pose_rotations.pop(bone, None)
             self._bone_selected(self.bone_tree.currentItem(), None)
+            self._schedule_pose_preview()
 
     def _reset_pose(self) -> None:
         self.pose_rotations.clear()
         self._bone_selected(self.bone_tree.currentItem(), None)
+        self._schedule_pose_preview()
 
     @staticmethod
     def _mirror_name(name: str) -> str | None:
@@ -414,6 +459,7 @@ class MainWindow(QMainWindow):
         x, y, z = self.pose_rotations.get(bone, (0.0, 0.0, 0.0))
         self.pose_rotations[target] = (x, -y, -z)
         self.bone_tree.setCurrentItem(iterator[0])
+        self._schedule_pose_preview()
 
     def _load_pose(self) -> None:
         filename, _ = QFileDialog.getOpenFileName(self, "Load pose", str(Path.cwd()), "Pose JSON (*.json)")
@@ -427,6 +473,7 @@ class MainWindow(QMainWindow):
                 raise ValueError("Unknown bones: " + ", ".join(sorted(unknown)))
             self.pose_rotations = dict(pose.rotations)
             self._bone_selected(self.bone_tree.currentItem(), None)
+            self._schedule_pose_preview()
         except (OSError, ValueError, json.JSONDecodeError) as exc:
             QMessageBox.warning(self, "Unable to load pose", str(exc))
 
@@ -434,6 +481,36 @@ class MainWindow(QMainWindow):
         filename, _ = QFileDialog.getSaveFileName(self, "Save pose", str(Path.cwd() / "pose.json"), "Pose JSON (*.json)")
         if filename:
             save_pose(PosePreset(Path(filename).stem, dict(self.pose_rotations)), filename)
+
+    def _schedule_pose_preview(self) -> None:
+        self.pose_preview_timer.start()
+
+    def _start_pose_preview(self) -> None:
+        model = Path(self.model_path.text())
+        if not model.is_file():
+            return
+        if self.pose_preview_worker and self.pose_preview_worker.isRunning():
+            self._pose_preview_pending = True
+            return
+        self.pose_preview_label.setText("Updating pose preview…")
+        self.pose_preview_worker = PosePreviewWorker(model, dict(self.pose_rotations))
+        self.pose_preview_worker.succeeded.connect(self._pose_preview_ready)
+        self.pose_preview_worker.failed.connect(self._pose_preview_failed)
+        self.pose_preview_worker.finished.connect(self._pose_preview_finished)
+        self.pose_preview_worker.start()
+
+    def _pose_preview_ready(self, image) -> None:  # type: ignore[no-untyped-def]
+        self.pose_preview_label.set_preview_pixmap(QPixmap.fromImage(image))
+        self.preview_tabs.setCurrentWidget(self.pose_preview_label)
+
+    def _pose_preview_failed(self, message: str) -> None:
+        self.pose_preview_label.clear_image()
+        self.pose_preview_label.setText(f"Pose preview unavailable\n{message}")
+
+    def _pose_preview_finished(self) -> None:
+        if self._pose_preview_pending:
+            self._pose_preview_pending = False
+            self.pose_preview_timer.start(50)
 
     def _browse_output(self) -> None:
         directory = QFileDialog.getExistingDirectory(
