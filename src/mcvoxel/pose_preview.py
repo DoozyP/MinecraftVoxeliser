@@ -73,11 +73,32 @@ def render_pose_preview(
     )
 
     try:
-        colors = np.asarray(mesh.visual.to_color().face_colors)[:, :3]
+        colors = np.asarray(mesh.visual.to_color().face_colors)[:, :3].copy()
     except Exception:
         colors = np.tile((176, 112, 104), (len(mesh.faces), 1))
     if len(colors) != len(mesh.faces):
         colors = np.tile((176, 112, 104), (len(mesh.faces), 1))
+    face_uv = mesh.metadata.get("source_face_uv")
+    material_indices = mesh.face_attributes.get("source_material_index")
+    textures = mesh.metadata.get("source_textures", {})
+    if face_uv is not None and material_indices is not None and len(face_uv) == len(mesh.faces):
+        uv_centres = np.asarray(face_uv).mean(axis=1)
+        material_indices = np.asarray(material_indices)
+        for material_index in np.unique(material_indices):
+            texture_image = textures.get(int(material_index))
+            selected = material_indices == material_index
+            if texture_image is None or not np.isfinite(uv_centres[selected]).all():
+                continue
+            texture = np.asarray(texture_image.convert("RGBA"), dtype=np.uint8)
+            texture_height, texture_width = texture.shape[:2]
+            u = np.mod(uv_centres[selected, 0], 1.0)
+            v = np.mod(uv_centres[selected, 1], 1.0)
+            px = np.clip(np.rint(u * (texture_width - 1)).astype(int), 0, texture_width - 1)
+            py = np.clip(np.rint((1.0 - v) * (texture_height - 1)).astype(int), 0, texture_height - 1)
+            sampled = texture[py, px]
+            visible = sampled[:, 3] >= 16
+            selected_indices = np.flatnonzero(selected)
+            colors[selected_indices[visible]] = sampled[visible, :3]
     normals = np.asarray(mesh.face_normals)
     light = np.asarray((0.35, 0.7, 0.62))
     light /= np.linalg.norm(light)

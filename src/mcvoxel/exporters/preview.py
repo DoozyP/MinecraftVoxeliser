@@ -5,6 +5,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 from mcvoxel.models import PaletteEntry, Voxel, VoxelModel
+from mcvoxel.block_textures import BlockTexturePack
 
 
 def _block_colors(palette: tuple[PaletteEntry, ...]) -> dict[str, tuple[int, int, int]]:
@@ -18,6 +19,7 @@ def _orthographic(
     axis: str,
     reverse: bool,
     scale: int = 12,
+    texture_pack: BlockTexturePack | None = None,
 ) -> Image.Image:
     if axis == "z":
         width, height = model.width, model.height
@@ -34,10 +36,16 @@ def _orthographic(
     image = Image.new("RGB", (width * scale, height * scale), (238, 240, 243))
     draw = ImageDraw.Draw(image)
     for (horizontal, y), voxel in selected.items():
-        color = colors.get(voxel.minecraft_block or "", (255, 0, 255))
+        block = voxel.minecraft_block or ""
+        texture = texture_pack.texture(block) if texture_pack else None
+        color = colors.get(block) or voxel.source_color or (128, 128, 128)
         x0 = horizontal * scale
         y0 = (height - y - 1) * scale
-        draw.rectangle((x0, y0, x0 + scale - 1, y0 + scale - 1), fill=color)
+        if texture is not None:
+            tile = texture.resize((scale, scale), Image.Resampling.NEAREST).convert("RGB")
+            image.paste(tile, (x0, y0))
+        else:
+            draw.rectangle((x0, y0, x0 + scale - 1, y0 + scale - 1), fill=color)
     return image
 
 
@@ -45,6 +53,7 @@ def _isometric(
     model: VoxelModel,
     colors: dict[str, tuple[int, int, int]],
     scale: int = 6,
+    texture_pack: BlockTexturePack | None = None,
 ) -> Image.Image:
     projected = []
     for voxel in sorted(model.voxels, key=lambda v: (v.x + v.z, v.y)):
@@ -61,25 +70,35 @@ def _isometric(
     )
     draw = ImageDraw.Draw(image)
     for px, py, voxel in projected:
-        color = colors.get(voxel.minecraft_block or "", (255, 0, 255))
+        block = voxel.minecraft_block or ""
+        texture = texture_pack.texture(block) if texture_pack else None
+        color = colors.get(block) or voxel.source_color or (128, 128, 128)
         x = px - min_x + margin
         y = py - min_y + margin
-        draw.rectangle((x, y, x + scale, y + scale), fill=color)
+        if texture is not None:
+            tile = texture.resize((scale + 1, scale + 1), Image.Resampling.NEAREST).convert("RGB")
+            image.paste(tile, (x, y))
+        else:
+            draw.rectangle((x, y, x + scale, y + scale), fill=color)
     return image
 
 
 def export_previews(
-    model: VoxelModel, output_dir: str | Path, palette: tuple[PaletteEntry, ...]
+    model: VoxelModel,
+    output_dir: str | Path,
+    palette: tuple[PaletteEntry, ...],
+    resource_pack: str | Path | None = None,
 ) -> tuple[Path, ...]:
     directory = Path(output_dir)
     directory.mkdir(parents=True, exist_ok=True)
     colors = _block_colors(palette)
+    texture_pack = BlockTexturePack(resource_pack)
     images = {
-        "preview_front.png": _orthographic(model, colors, axis="z", reverse=True),
-        "preview_back.png": _orthographic(model, colors, axis="z", reverse=False),
-        "preview_left.png": _orthographic(model, colors, axis="x", reverse=False),
-        "preview_right.png": _orthographic(model, colors, axis="x", reverse=True),
-        "preview_iso.png": _isometric(model, colors),
+        "preview_front.png": _orthographic(model, colors, axis="z", reverse=True, texture_pack=texture_pack),
+        "preview_back.png": _orthographic(model, colors, axis="z", reverse=False, texture_pack=texture_pack),
+        "preview_left.png": _orthographic(model, colors, axis="x", reverse=False, texture_pack=texture_pack),
+        "preview_right.png": _orthographic(model, colors, axis="x", reverse=True, texture_pack=texture_pack),
+        "preview_iso.png": _isometric(model, colors, texture_pack=texture_pack),
     }
     paths = []
     for filename, image in images.items():

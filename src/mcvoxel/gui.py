@@ -351,6 +351,16 @@ class MainWindow(QMainWindow):
         palette_form.addRow("Material rules", self.material_exclusions)
         palette_form.addRow("Replace blocks", self.replacements)
         palette_form.addRow("Force material", self.material_overrides)
+        resource_pack_row = QWidget()
+        resource_pack_layout = QHBoxLayout(resource_pack_row)
+        resource_pack_layout.setContentsMargins(0, 0, 0, 0)
+        self.resource_pack = QLineEdit()
+        self.resource_pack.setPlaceholderText("Automatic, or select a Minecraft JAR/resource pack")
+        browse_resource_pack = QPushButton("Browse…")
+        browse_resource_pack.clicked.connect(self._browse_resource_pack)
+        resource_pack_layout.addWidget(self.resource_pack, 1)
+        resource_pack_layout.addWidget(browse_resource_pack)
+        palette_form.addRow("Preview textures", resource_pack_row)
         settings_row.addWidget(palette_group, 1)
         layout.addLayout(settings_row)
 
@@ -694,6 +704,16 @@ class MainWindow(QMainWindow):
         if directory:
             self.output_path.setText(directory)
 
+    def _browse_resource_pack(self) -> None:
+        filename, _ = QFileDialog.getOpenFileName(
+            self,
+            "Select Minecraft client or resource pack",
+            str(Path.home() / "AppData" / "Roaming" / ".minecraft"),
+            "Minecraft resources (*.jar *.zip)",
+        )
+        if filename:
+            self.resource_pack.setText(filename)
+
     def _rotation(self, axis: str) -> float:
         try:
             return float(self.rotations[axis].currentText())
@@ -764,6 +784,7 @@ class MainWindow(QMainWindow):
                 "rotate_z": self._rotation("z"),
                 "pose_rotations": dict(self.pose_rotations),
                 "hidden_bones": tuple(sorted(self.hidden_bones)),
+                "resource_pack": Path(self.resource_pack.text()) if self.resource_pack.text().strip() else None,
                 "voxel_mode": self.voxel_mode.currentData(),
                 "alpha_threshold": self.alpha_threshold.value(),
                 "max_block_types": self.max_block_types.value(),

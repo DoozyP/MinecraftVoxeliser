@@ -50,6 +50,10 @@ def _parser() -> argparse.ArgumentParser:
         help="Limit the matched palette to the most useful block types (0 keeps all)",
     )
     convert.add_argument(
+        "--resource-pack", type=Path,
+        help="Minecraft client JAR or resource-pack ZIP used for textured previews",
+    )
+    convert.add_argument(
         "--palette",
         default="pokemon",
         help="pokemon, concrete, wool, terracotta, or a custom palette JSON path",
@@ -114,6 +118,7 @@ def convert(
     alpha_threshold: int = 16,
     max_block_types: int = 0,
     hidden_bones: tuple[str, ...] = (),
+    resource_pack: Path | None = None,
 ) -> None:
     logger = logging.getLogger("mcvoxel")
     name = input_path.stem
@@ -267,7 +272,7 @@ def convert(
     preview_paths = ()
     logger.info("[9/9] Creating previews...")
     if previews:
-        preview_paths = export_previews(model, output_dir, palette)
+        preview_paths = export_previews(model, output_dir, palette, resource_pack)
     else:
         logger.info("      skipped")
     outputs = (schematic_path, metadata_path, *material_paths, *preview_paths)
@@ -298,6 +303,7 @@ def main(argv: list[str] | None = None) -> int:
                 alpha_threshold=args.alpha_threshold,
                 max_block_types=args.max_block_types,
                 hidden_bones=tuple(args.hide_bone),
+                resource_pack=args.resource_pack,
             )
     except (FileNotFoundError, ValueError) as exc:
         logging.getLogger("mcvoxel").error("ERROR: %s", exc)

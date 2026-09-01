@@ -138,6 +138,17 @@ for a build; leave it at Unlimited when colour accuracy matters most.
 mcvoxel convert model.glb --height 60 --voxel-mode shell --alpha-threshold 24 --max-block-types 16 --output output/model
 ```
 
+Minecraft previews can use real block textures from a Minecraft client JAR or
+resource-pack ZIP. Select one with **Preview textures → Browse…**, or pass
+`--resource-pack path/to/client.jar`. The app automatically discovers locally
+installed JARs and resource packs when possible. It resolves blockstates and
+model texture references, including mod namespaces. If an asset is unavailable,
+the preview uses the voxel's sampled source colour instead of a pink square.
+
+The Live pose renderer also samples each model triangle's actual texture rather
+than flattening a whole material to one average colour. This preserves markings
+such as Pidgey's light tan feathers and dark brown borders while posing.
+
 The default `pokemon` palette combines concrete, wool, terracotta, quartz,
 stone, and other clean full blocks. Restrict matching or provide custom JSON:
 
