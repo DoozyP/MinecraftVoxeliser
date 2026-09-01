@@ -69,6 +69,12 @@ full, and mirrored from a left bone to its right-side partner. The generated
 schematic uses the posed geometry. OBJ and unrigged models continue to work,
 but do not expose movable bones.
 
+Uncheck a bone in the hierarchy to hide geometry primarily weighted to that
+bone and all of its descendants. The Live pose preview updates immediately,
+and hidden parts are omitted from the generated schematic. **Show all** restores
+the complete model. Visibility is saved in pose JSON, and the equivalent CLI
+option is repeatable: `--hide-bone "049 LShoulder"`.
+
 The Live pose camera is interactive: left-drag uses an arcball so the clicked
 point acts like a grab point and rotation begins from the current model pose,
 use the mouse wheel to zoom, right-drag to pan, and double-click to restore the

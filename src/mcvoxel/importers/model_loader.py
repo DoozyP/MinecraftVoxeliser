@@ -15,6 +15,7 @@ SUPPORTED_EXTENSIONS = frozenset({".glb", ".gltf", ".obj"})
 def load_model(
     path: str | Path,
     pose_rotations: dict[str, tuple[float, float, float]] | None = None,
+    hidden_bones: tuple[str, ...] = (),
 ) -> trimesh.Trimesh:
     model_path = Path(path)
     if model_path.suffix.lower() not in SUPPORTED_EXTENSIONS:
@@ -26,8 +27,10 @@ def load_model(
     try:
         with decoded_model_path(model_path) as load_path:
             loaded = trimesh.load(load_path, force="scene", process=False)
-            if pose_rotations:
-                loaded = apply_pose_to_scene(load_path, loaded, pose_rotations)
+            if pose_rotations or hidden_bones:
+                loaded = apply_pose_to_scene(
+                    load_path, loaded, pose_rotations or {}, hidden_bones
+                )
     except ModuleNotFoundError as exc:
         raise ValueError(
             f"A dependency required to load {model_path.name} is missing: {exc.name}"

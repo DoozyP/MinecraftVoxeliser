@@ -165,20 +165,33 @@ def apply_pose_to_scene(
     path: str | Path,
     scene: trimesh.Scene,
     rotations: dict[str, tuple[float, float, float]],
+    hidden_bones: tuple[str, ...] = (),
 ) -> trimesh.Scene:
-    if not rotations:
+    if not rotations and not hidden_bones:
         return scene
     source = Path(path)
     gltf = GLTF2().load(str(source))
     if not gltf.skins:
         raise ValueError("This model has no skeleton and cannot be posed")
     rig = rig_info_from_gltf(source)
-    unknown = sorted(set(rotations) - set(rig.bone_names if rig else ()))
+    known_bones = set(rig.bone_names if rig else ())
+    unknown = sorted((set(rotations) | set(hidden_bones)) - known_bones)
     if unknown:
         raise ValueError(f"Pose references unknown bones: {', '.join(unknown)}")
     buffers = _buffers(gltf, source)
     globals_posed = _global_matrices(gltf, rotations)
     globals_rest = _global_matrices(gltf, {})
+    hidden_node_indices: set[int] = set()
+    if hidden_bones:
+        named_nodes = {node.name or f"Bone_{index}": index for index, node in enumerate(gltf.nodes)}
+
+        def include_descendants(index: int) -> None:
+            hidden_node_indices.add(index)
+            for child in gltf.nodes[index].children or ():
+                include_descendants(child)
+
+        for name in hidden_bones:
+            include_descendants(named_nodes[name])
     geometry_names = list(scene.geometry)
     geometry_cursor = 0
 
@@ -235,4 +248,12 @@ def apply_pose_to_scene(
             if len(geometry.vertices) != len(transformed):
                 raise ValueError("Pose vertex count does not match loaded mesh geometry")
             geometry.vertices = transformed[:, :3]
+            if hidden_node_indices:
+                joint_nodes = np.asarray(skin.joints, dtype=np.int64)[joints]
+                hidden_influences = np.isin(joint_nodes, tuple(hidden_node_indices))
+                hidden_weight = np.sum(weights * hidden_influences, axis=1)
+                hidden_vertices = hidden_weight >= 0.5
+                keep_faces = ~np.any(hidden_vertices[np.asarray(geometry.faces)], axis=1)
+                geometry.update_faces(keep_faces)
+                geometry.remove_unreferenced_vertices()
     return scene

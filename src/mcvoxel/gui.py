@@ -89,16 +89,22 @@ class PosePreviewWorker(QThread):
     succeeded = Signal(object)
     failed = Signal(str)
 
-    def __init__(self, model: Path, rotations: dict[str, tuple[float, float, float]]) -> None:
+    def __init__(
+        self,
+        model: Path,
+        rotations: dict[str, tuple[float, float, float]],
+        hidden_bones: tuple[str, ...],
+    ) -> None:
         super().__init__()
         self.model = model
         self.rotations = rotations
+        self.hidden_bones = hidden_bones
 
     def run(self) -> None:
         try:
             from mcvoxel.importers.model_loader import load_model
 
-            self.succeeded.emit(load_model(self.model, self.rotations))
+            self.succeeded.emit(load_model(self.model, self.rotations, self.hidden_bones))
         except Exception as exc:
             self.failed.emit(f"{type(exc).__name__}: {exc}")
 
@@ -250,7 +256,9 @@ class MainWindow(QMainWindow):
         self.worker: ConversionWorker | None = None
         self.preview_labels: dict[str, PreviewLabel] = {}
         self.pose_rotations: dict[str, tuple[float, float, float]] = {}
+        self.hidden_bones: set[str] = set()
         self._pose_updating = False
+        self._bone_visibility_updating = False
         self.pose_preview_worker: PosePreviewWorker | None = None
         self._pose_preview_pending = False
         self.pose_preview_timer = QTimer(self)
@@ -349,9 +357,10 @@ class MainWindow(QMainWindow):
         pose_group = QGroupBox("Pose (rigged GLB/glTF models)")
         pose_layout = QHBoxLayout(pose_group)
         self.bone_tree = QTreeWidget()
-        self.bone_tree.setHeaderLabel("Bones — select one to rotate")
+        self.bone_tree.setHeaderLabel("Bones — select to rotate; uncheck to hide")
         self.bone_tree.setMinimumHeight(120)
         self.bone_tree.currentItemChanged.connect(self._bone_selected)
+        self.bone_tree.itemChanged.connect(self._bone_visibility_changed)
         pose_layout.addWidget(self.bone_tree, 1)
         pose_controls = QFormLayout()
         self.bone_rotations: dict[str, QDoubleSpinBox] = {}
@@ -367,7 +376,7 @@ class MainWindow(QMainWindow):
         for text, callback in (
             ("Load pose…", self._load_pose), ("Save pose…", self._save_pose),
             ("Mirror", self._mirror_selected_bone), ("Reset bone", self._reset_selected_bone),
-            ("Reset all", self._reset_pose),
+            ("Reset all", self._reset_pose), ("Show all", self._show_all_bones),
         ):
             button = QPushButton(text)
             button.clicked.connect(callback)
@@ -490,6 +499,7 @@ class MainWindow(QMainWindow):
     def _load_rig(self, path: Path) -> None:
         self.bone_tree.clear()
         self.pose_rotations.clear()
+        self.hidden_bones.clear()
         try:
             rig = inspect_rig(path) if path.suffix.lower() in {".glb", ".gltf"} else None
         except Exception as exc:
@@ -498,14 +508,53 @@ class MainWindow(QMainWindow):
         if not rig:
             self.bone_tree.setHeaderLabel("This model has no movable skeleton")
             return
-        self.bone_tree.setHeaderLabel(f"Bones ({len(rig.bones)}) — select one to rotate")
+        self.bone_tree.setHeaderLabel(
+            f"Bones ({len(rig.bones)}) — select to rotate; uncheck to hide"
+        )
+        self._bone_visibility_updating = True
         items = {bone.name: QTreeWidgetItem([bone.name]) for bone in rig.bones}
+        for item in items.values():
+            item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+            item.setCheckState(0, Qt.CheckState.Checked)
         for bone in rig.bones:
             if bone.parent in items:
                 items[bone.parent].addChild(items[bone.name])
             else:
                 self.bone_tree.addTopLevelItem(items[bone.name])
         self.bone_tree.expandToDepth(1)
+        self._bone_visibility_updating = False
+
+    def _bone_visibility_changed(self, item: QTreeWidgetItem, _column: int) -> None:
+        if self._bone_visibility_updating:
+            return
+        self._bone_visibility_updating = True
+        state = item.checkState(0)
+
+        def set_children(parent: QTreeWidgetItem) -> None:
+            for index in range(parent.childCount()):
+                child = parent.child(index)
+                child.setCheckState(0, state)
+                set_children(child)
+
+        set_children(item)
+        all_items = self.bone_tree.findItems(
+            "*", Qt.MatchFlag.MatchWildcard | Qt.MatchFlag.MatchRecursive
+        )
+        self.hidden_bones = {
+            bone.text(0) for bone in all_items if bone.checkState(0) == Qt.CheckState.Unchecked
+        }
+        self._bone_visibility_updating = False
+        self._schedule_pose_preview()
+
+    def _show_all_bones(self) -> None:
+        self._bone_visibility_updating = True
+        for item in self.bone_tree.findItems(
+            "*", Qt.MatchFlag.MatchWildcard | Qt.MatchFlag.MatchRecursive
+        ):
+            item.setCheckState(0, Qt.CheckState.Checked)
+        self.hidden_bones.clear()
+        self._bone_visibility_updating = False
+        self._schedule_pose_preview()
 
     def _selected_bone(self) -> str | None:
         item = self.bone_tree.currentItem()
@@ -538,6 +587,7 @@ class MainWindow(QMainWindow):
 
     def _reset_pose(self) -> None:
         self.pose_rotations.clear()
+        self._show_all_bones()
         self._bone_selected(self.bone_tree.currentItem(), None)
         self._schedule_pose_preview()
 
@@ -578,6 +628,16 @@ class MainWindow(QMainWindow):
             if unknown:
                 raise ValueError("Unknown bones: " + ", ".join(sorted(unknown)))
             self.pose_rotations = dict(pose.rotations)
+            self._show_all_bones()
+            self._bone_visibility_updating = True
+            for name in pose.hidden_bones:
+                matches = self.bone_tree.findItems(
+                    name, Qt.MatchFlag.MatchExactly | Qt.MatchFlag.MatchRecursive
+                )
+                if matches:
+                    matches[0].setCheckState(0, Qt.CheckState.Unchecked)
+            self.hidden_bones = set(pose.hidden_bones)
+            self._bone_visibility_updating = False
             self._bone_selected(self.bone_tree.currentItem(), None)
             self._schedule_pose_preview()
         except (OSError, ValueError, json.JSONDecodeError) as exc:
@@ -586,7 +646,14 @@ class MainWindow(QMainWindow):
     def _save_pose(self) -> None:
         filename, _ = QFileDialog.getSaveFileName(self, "Save pose", str(Path.cwd() / "pose.json"), "Pose JSON (*.json)")
         if filename:
-            save_pose(PosePreset(Path(filename).stem, dict(self.pose_rotations)), filename)
+            save_pose(
+                PosePreset(
+                    Path(filename).stem,
+                    dict(self.pose_rotations),
+                    tuple(sorted(self.hidden_bones)),
+                ),
+                filename,
+            )
 
     def _schedule_pose_preview(self) -> None:
         self.pose_preview_timer.start()
@@ -599,7 +666,9 @@ class MainWindow(QMainWindow):
             self._pose_preview_pending = True
             return
         self.pose_preview_label.setText("Updating pose preview…")
-        self.pose_preview_worker = PosePreviewWorker(model, dict(self.pose_rotations))
+        self.pose_preview_worker = PosePreviewWorker(
+            model, dict(self.pose_rotations), tuple(sorted(self.hidden_bones))
+        )
         self.pose_preview_worker.succeeded.connect(self._pose_preview_ready)
         self.pose_preview_worker.failed.connect(self._pose_preview_failed)
         self.pose_preview_worker.finished.connect(self._pose_preview_finished)
@@ -694,6 +763,7 @@ class MainWindow(QMainWindow):
                 "rotate_y": self._rotation("y"),
                 "rotate_z": self._rotation("z"),
                 "pose_rotations": dict(self.pose_rotations),
+                "hidden_bones": tuple(sorted(self.hidden_bones)),
                 "voxel_mode": self.voxel_mode.currentData(),
                 "alpha_threshold": self.alpha_threshold.value(),
                 "max_block_types": self.max_block_types.value(),

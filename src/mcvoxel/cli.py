@@ -34,6 +34,10 @@ def _parser() -> argparse.ArgumentParser:
     convert.add_argument("--rotate-z", type=float, default=0.0, help="Z-axis rotation in degrees")
     convert.add_argument("--pose", type=Path, help="Pose preset JSON for a rigged glTF/GLB model")
     convert.add_argument(
+        "--hide-bone", action="append", default=[], metavar="BONE",
+        help="Hide geometry controlled by a bone and its descendants; may be repeated",
+    )
+    convert.add_argument(
         "--voxel-mode", choices=("solid", "shell", "repair"), default="solid",
         help="Solid fill, thin surface shell, or repair before filling",
     )
@@ -109,6 +113,7 @@ def convert(
     voxel_mode: str = "solid",
     alpha_threshold: int = 16,
     max_block_types: int = 0,
+    hidden_bones: tuple[str, ...] = (),
 ) -> None:
     logger = logging.getLogger("mcvoxel")
     name = input_path.stem
@@ -118,9 +123,12 @@ def convert(
         pose = load_pose(pose_path)
         pose_name = pose.name
         pose_rotations = {**pose.rotations, **(pose_rotations or {})}
+        hidden_bones = tuple(dict.fromkeys((*pose.hidden_bones, *hidden_bones)))
     if pose_rotations:
         logger.info("      pose: %s (%d rotated bones)", pose_name or "Custom", len(pose_rotations))
-    mesh = load_model(input_path, pose_rotations)
+    if hidden_bones:
+        logger.info("      hidden bones: %s", ", ".join(hidden_bones))
+    mesh = load_model(input_path, pose_rotations, hidden_bones)
     logger.info("      %s triangles", f"{len(mesh.faces):,}")
     if not 0 <= alpha_threshold <= 255:
         raise ValueError("Alpha threshold must be between 0 and 255")
@@ -246,7 +254,11 @@ def convert(
         data_version=data_version,
         palette=palette_name,
         rotation={"x": rotate_x, "y": rotate_y, "z": rotate_z},
-        pose={"name": pose_name or "Custom", "bones": pose_rotations} if pose_rotations else None,
+        pose={
+            "name": pose_name or "Custom",
+            "bones": pose_rotations or {},
+            "hidden_bones": list(hidden_bones),
+        } if pose_rotations or hidden_bones else None,
         warnings=warnings,
         voxel_mode=voxel_mode,
         alpha_threshold=alpha_threshold,
@@ -285,6 +297,7 @@ def main(argv: list[str] | None = None) -> int:
                 voxel_mode=args.voxel_mode,
                 alpha_threshold=args.alpha_threshold,
                 max_block_types=args.max_block_types,
+                hidden_bones=tuple(args.hide_bone),
             )
     except (FileNotFoundError, ValueError) as exc:
         logging.getLogger("mcvoxel").error("ERROR: %s", exc)
