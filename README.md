@@ -166,6 +166,10 @@ A pose file contains rotation degrees keyed by the model's bone names:
 }
 ```
 
+The pose loader supports standard dense, zero-initialised, and sparse glTF
+accessors, multiple skins, and vertices without bone weights. This includes
+the differently structured rigs used by Pokémon API models 5, 8, and 9.
+
 Remove an undesirable match while keeping the rest of a rich palette:
 
 ```console

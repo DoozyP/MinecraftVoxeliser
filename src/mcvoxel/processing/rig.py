@@ -48,20 +48,38 @@ def _buffers(gltf: GLTF2, source: Path) -> list[bytes]:
 
 def _accessor_array(gltf: GLTF2, buffers: list[bytes], index: int) -> np.ndarray:
     accessor = gltf.accessors[index]
-    if accessor.bufferView is None:
-        raise ValueError("Sparse or empty glTF accessors are not yet supported for posing")
-    view = gltf.bufferViews[accessor.bufferView]
     dtype = np.dtype(COMPONENT_DTYPES[accessor.componentType]).newbyteorder("<")
     components = TYPE_COMPONENTS[accessor.type]
-    offset = (view.byteOffset or 0) + (accessor.byteOffset or 0)
-    stride = view.byteStride or dtype.itemsize * components
-    array = np.ndarray(
-        shape=(accessor.count, components),
-        dtype=dtype,
-        buffer=buffers[view.buffer],
-        offset=offset,
-        strides=(stride, dtype.itemsize),
-    ).copy()
+    if accessor.bufferView is None:
+        array = np.zeros((accessor.count, components), dtype=dtype)
+    else:
+        view = gltf.bufferViews[accessor.bufferView]
+        offset = (view.byteOffset or 0) + (accessor.byteOffset or 0)
+        stride = view.byteStride or dtype.itemsize * components
+        array = np.ndarray(
+            shape=(accessor.count, components),
+            dtype=dtype,
+            buffer=buffers[view.buffer],
+            offset=offset,
+            strides=(stride, dtype.itemsize),
+        ).copy()
+    if accessor.sparse is not None and accessor.sparse.count:
+        sparse = accessor.sparse
+        index_view = gltf.bufferViews[sparse.indices.bufferView]
+        index_dtype = np.dtype(COMPONENT_DTYPES[sparse.indices.componentType]).newbyteorder("<")
+        index_offset = (index_view.byteOffset or 0) + (sparse.indices.byteOffset or 0)
+        sparse_indices = np.frombuffer(
+            buffers[index_view.buffer], dtype=index_dtype, count=sparse.count, offset=index_offset
+        ).astype(np.int64)
+        value_view = gltf.bufferViews[sparse.values.bufferView]
+        value_offset = (value_view.byteOffset or 0) + (sparse.values.byteOffset or 0)
+        sparse_values = np.frombuffer(
+            buffers[value_view.buffer],
+            dtype=dtype,
+            count=sparse.count * components,
+            offset=value_offset,
+        ).reshape(sparse.count, components)
+        array[sparse_indices] = sparse_values
     if accessor.normalized and np.issubdtype(dtype, np.integer):
         if np.issubdtype(dtype, np.unsignedinteger):
             array = array.astype(np.float64) / np.iinfo(dtype).max
@@ -160,6 +178,7 @@ def apply_pose_to_scene(
         raise ValueError(f"Pose references unknown bones: {', '.join(unknown)}")
     buffers = _buffers(gltf, source)
     globals_posed = _global_matrices(gltf, rotations)
+    globals_rest = _global_matrices(gltf, {})
     geometry_names = list(scene.geometry)
     geometry_cursor = 0
 
@@ -175,9 +194,20 @@ def apply_pose_to_scene(
             inverse_bind = _accessor_array(
                 gltf, buffers, skin.inverseBindMatrices
             ).reshape(-1, 4, 4).transpose(0, 2, 1)
+        rest_joint_matrices = np.asarray(
+            [globals_rest[joint] @ inverse_bind[index] for index, joint in enumerate(skin.joints)]
+        )
+        # Exporters differ in whether inverse bind matrices include the mesh
+        # node transform. Deriving the bind-space matrix from the skin itself
+        # keeps a zero pose identical for both conventions.
+        bind_space = rest_joint_matrices[0]
+        bind_space_inverse = np.linalg.inv(bind_space)
         joint_matrices = np.asarray(
             [
-                globals_posed[joint] @ inverse_bind[index]
+                bind_space_inverse
+                @ (globals_posed[joint] @ inverse_bind[index])
+                @ np.linalg.inv(rest_joint_matrices[index])
+                @ bind_space
                 for index, joint in enumerate(skin.joints)
             ]
         )
@@ -200,6 +230,8 @@ def apply_pose_to_scene(
                 matrices = joint_matrices[joints[:, slot]]
                 slot_positions = np.einsum("nij,nj->ni", matrices, homogeneous)
                 transformed += slot_positions * weights[:, slot, None]
+            unweighted = totals[:, 0] == 0
+            transformed[unweighted] = homogeneous[unweighted]
             if len(geometry.vertices) != len(transformed):
                 raise ValueError("Pose vertex count does not match loaded mesh geometry")
             geometry.vertices = transformed[:, :3]

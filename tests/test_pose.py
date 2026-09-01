@@ -12,7 +12,7 @@ def test_pose_json_round_trip(tmp_path: Path) -> None:
 
 def test_pokemon_api_models_expose_reusable_rigs() -> None:
     model_root = Path(r"C:\Users\joshn\Documents\Repo\Pokemon\assets-main\models\opt\regular")
-    for number, minimum_bones in ((5, 30), (8, 30)):
+    for number, minimum_bones in ((5, 30), (8, 30), (9, 40)):
         path = model_root / f"{number}.glb"
         if not path.is_file():
             continue
@@ -22,9 +22,12 @@ def test_pokemon_api_models_expose_reusable_rigs() -> None:
 
 
 def test_zero_pose_preserves_model_bounds() -> None:
-    path = Path(r"C:\Users\joshn\Documents\Repo\Pokemon\assets-main\models\opt\regular\5.glb")
-    if not path.is_file():
-        return
-    resting = load_model(path)
-    posed = load_model(path, {"LArm": (0.0, 0.0, 0.0)})
-    assert abs(resting.bounds - posed.bounds).max() < 0.00001
+    root = Path(r"C:\Users\joshn\Documents\Repo\Pokemon\assets-main\models\opt\regular")
+    for number in (5, 8, 9):
+        path = root / f"{number}.glb"
+        if not path.is_file():
+            continue
+        rig = inspect_rig(path)
+        resting = load_model(path)
+        posed = load_model(path, {rig.bone_names[0]: (0.0, 0.0, 0.0)})
+        assert abs(resting.bounds - posed.bounds).max() < 0.00001
