@@ -149,8 +149,14 @@ The Live pose renderer also samples each model triangle's actual texture rather
 than flattening a whole material to one average colour. This preserves markings
 such as Pidgey's light tan feathers and dark brown borders while posing.
 
-The default `pokemon` palette combines concrete, wool, terracotta, quartz,
-stone, and other clean full blocks. Restrict matching or provide custom JSON:
+The default `pokemon` palette is an editable curated set of 165 stable,
+full-cube blocks. It combines concrete, wool, terracotta, planks, stripped
+woods, polished stone, masonry, minerals, quartz, prismarine, Nether shades,
+froglights, moss, mud, resin, cinnabar, sulfur, and waxed copper. It avoids
+noisy workstations, ores, glazed patterns, foliage decay, melting blocks, and
+dangerous blocks. Its source is `config/palettes/pokemon.json`.
+
+Restrict matching or provide custom JSON:
 
 ```console
 mcvoxel convert model.obj --height 60 --output output/model --palette concrete
@@ -168,8 +174,10 @@ schematic dimensions remain reliable:
 mcvoxel convert model.glb --height 60 --palette latest-no-gravity --output output/model
 ```
 
-The reproducible generator is `scripts/generate_minecraft_palette.py`; pass it
-an official client JAR whenever a newer Minecraft release becomes available.
+The reproducible generators are `scripts/generate_minecraft_palette.py` and
+`scripts/generate_pokemon_palette.py`; pass the former an official client JAR
+whenever a newer Minecraft release becomes available, then regenerate Pokémon
+from the updated everything palette.
 
 Rotate a model before it is centred, scaled, and voxelised. X/Z rotations can
 exchange the source vertical axis with Minecraft's Y axis:

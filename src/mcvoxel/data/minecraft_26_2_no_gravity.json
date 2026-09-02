@@ -1197,15 +1197,6 @@
     "category": "leaves"
   },
   {
-    "block": "minecraft:frosted_ice",
-    "rgb": [
-      138,
-      180,
-      252
-    ],
-    "category": "building"
-  },
-  {
     "block": "minecraft:furnace",
     "rgb": [
       112,
@@ -2912,24 +2903,6 @@
       152,
       94,
       68
-    ],
-    "category": "building"
-  },
-  {
-    "block": "minecraft:test_block",
-    "rgb": [
-      148,
-      159,
-      156
-    ],
-    "category": "building"
-  },
-  {
-    "block": "minecraft:test_instance_block",
-    "rgb": [
-      127,
-      121,
-      119
     ],
     "category": "building"
   },

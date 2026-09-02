@@ -82,3 +82,26 @@ def test_latest_palette_contains_only_non_gravity_full_blocks() -> None:
         "minecraft:oak_slab",
     ):
         assert excluded not in blocks
+
+
+def test_pokemon_palette_is_expanded_but_curated() -> None:
+    palette = load_palette("pokemon")
+    blocks = {entry.block for entry in palette}
+    assert len(palette) >= 160
+    for included in (
+        "minecraft:brown_wool",
+        "minecraft:dark_prismarine",
+        "minecraft:mud_bricks",
+        "minecraft:verdant_froglight",
+        "minecraft:waxed_oxidized_copper",
+    ):
+        assert included in blocks
+    for excluded in (
+        "minecraft:sand",
+        "minecraft:white_concrete_powder",
+        "minecraft:diamond_ore",
+        "minecraft:crafting_table",
+        "minecraft:oak_leaves",
+        "minecraft:blue_glazed_terracotta",
+    ):
+        assert excluded not in blocks

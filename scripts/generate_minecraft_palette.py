@@ -20,6 +20,7 @@ EXCLUDED_BLOCKS = {
     "repeating_command_block", "moving_piston", "end_portal", "end_portal_frame",
     "nether_portal", "light", "spawner", "trial_spawner", "vault",
     "reinforced_deepslate", "petrified_oak_slab",
+    "test_block", "test_instance_block", "frosted_ice",
 }
 
 

@@ -18,14 +18,15 @@ def load_palette(name_or_path: str = "pokemon") -> tuple[PaletteEntry, ...]:
     if candidate.is_file():
         payload = json.loads(candidate.read_text(encoding="utf-8"))
     else:
-        if name_or_path in {"latest-no-gravity", "minecraft-26.2-no-gravity"}:
+        if name_or_path == "pokemon":
+            resource = files("mcvoxel.data").joinpath("pokemon_palette.json")
+            payload = json.loads(resource.read_text(encoding="utf-8"))
+        elif name_or_path in {"latest-no-gravity", "minecraft-26.2-no-gravity"}:
             resource = files("mcvoxel.data").joinpath("minecraft_26_2_no_gravity.json")
             payload = json.loads(resource.read_text(encoding="utf-8"))
-            name_or_path = "pokemon"
         else:
             resource = files("mcvoxel.data").joinpath("minecraft_palette.json")
             payload = json.loads(resource.read_text(encoding="utf-8"))
-        if name_or_path != "pokemon":
             payload = [entry for entry in payload if entry["category"] == name_or_path]
     if not payload:
         raise ValueError(f"Palette is empty or unknown: {name_or_path}")

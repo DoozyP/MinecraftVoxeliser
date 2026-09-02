@@ -1,0 +1,1487 @@
+[
+  {
+    "block": "minecraft:acacia_planks",
+    "rgb": [
+      168,
+      90,
+      50
+    ],
+    "category": "wood"
+  },
+  {
+    "block": "minecraft:amethyst_block",
+    "rgb": [
+      134,
+      98,
+      191
+    ],
+    "category": "building"
+  },
+  {
+    "block": "minecraft:andesite",
+    "rgb": [
+      136,
+      136,
+      137
+    ],
+    "category": "building"
+  },
+  {
+    "block": "minecraft:bamboo_planks",
+    "rgb": [
+      193,
+      173,
+      80
+    ],
+    "category": "wood"
+  },
+  {
+    "block": "minecraft:basalt",
+    "rgb": [
+      77,
+      77,
+      82
+    ],
+    "category": "building"
+  },
+  {
+    "block": "minecraft:birch_planks",
+    "rgb": [
+      192,
+      175,
+      121
+    ],
+    "category": "wood"
+  },
+  {
+    "block": "minecraft:black_concrete",
+    "rgb": [
+      8,
+      10,
+      15
+    ],
+    "category": "concrete"
+  },
+  {
+    "block": "minecraft:black_terracotta",
+    "rgb": [
+      37,
+      23,
+      16
+    ],
+    "category": "terracotta"
+  },
+  {
+    "block": "minecraft:black_wool",
+    "rgb": [
+      21,
+      21,
+      26
+    ],
+    "category": "wool"
+  },
+  {
+    "block": "minecraft:blackstone",
+    "rgb": [
+      42,
+      36,
+      41
+    ],
+    "category": "building"
+  },
+  {
+    "block": "minecraft:blue_concrete",
+    "rgb": [
+      45,
+      47,
+      143
+    ],
+    "category": "concrete"
+  },
+  {
+    "block": "minecraft:blue_terracotta",
+    "rgb": [
+      74,
+      60,
+      91
+    ],
+    "category": "terracotta"
+  },
+  {
+    "block": "minecraft:blue_wool",
+    "rgb": [
+      53,
+      57,
+      157
+    ],
+    "category": "wool"
+  },
+  {
+    "block": "minecraft:bone_block",
+    "rgb": [
+      220,
+      216,
+      194
+    ],
+    "category": "building"
+  },
+  {
+    "block": "minecraft:bricks",
+    "rgb": [
+      151,
+      98,
+      83
+    ],
+    "category": "masonry"
+  },
+  {
+    "block": "minecraft:brown_concrete",
+    "rgb": [
+      96,
+      60,
+      32
+    ],
+    "category": "concrete"
+  },
+  {
+    "block": "minecraft:brown_terracotta",
+    "rgb": [
+      77,
+      51,
+      36
+    ],
+    "category": "terracotta"
+  },
+  {
+    "block": "minecraft:brown_wool",
+    "rgb": [
+      114,
+      72,
+      41
+    ],
+    "category": "wool"
+  },
+  {
+    "block": "minecraft:calcite",
+    "rgb": [
+      223,
+      224,
+      221
+    ],
+    "category": "building"
+  },
+  {
+    "block": "minecraft:cherry_planks",
+    "rgb": [
+      227,
+      179,
+      173
+    ],
+    "category": "wood"
+  },
+  {
+    "block": "minecraft:clay",
+    "rgb": [
+      161,
+      166,
+      179
+    ],
+    "category": "building"
+  },
+  {
+    "block": "minecraft:coal_block",
+    "rgb": [
+      16,
+      16,
+      16
+    ],
+    "category": "mineral"
+  },
+  {
+    "block": "minecraft:cobbled_deepslate",
+    "rgb": [
+      77,
+      77,
+      81
+    ],
+    "category": "building"
+  },
+  {
+    "block": "minecraft:cobblestone",
+    "rgb": [
+      128,
+      127,
+      128
+    ],
+    "category": "building"
+  },
+  {
+    "block": "minecraft:crimson_nylium",
+    "rgb": [
+      112,
+      32,
+      32
+    ],
+    "category": "building"
+  },
+  {
+    "block": "minecraft:crimson_planks",
+    "rgb": [
+      101,
+      49,
+      71
+    ],
+    "category": "wood"
+  },
+  {
+    "block": "minecraft:crying_obsidian",
+    "rgb": [
+      33,
+      10,
+      60
+    ],
+    "category": "building"
+  },
+  {
+    "block": "minecraft:cyan_concrete",
+    "rgb": [
+      21,
+      119,
+      136
+    ],
+    "category": "concrete"
+  },
+  {
+    "block": "minecraft:cyan_terracotta",
+    "rgb": [
+      87,
+      91,
+      91
+    ],
+    "category": "terracotta"
+  },
+  {
+    "block": "minecraft:cyan_wool",
+    "rgb": [
+      21,
+      138,
+      145
+    ],
+    "category": "wool"
+  },
+  {
+    "block": "minecraft:dark_oak_planks",
+    "rgb": [
+      67,
+      43,
+      20
+    ],
+    "category": "wood"
+  },
+  {
+    "block": "minecraft:dark_prismarine",
+    "rgb": [
+      52,
+      92,
+      76
+    ],
+    "category": "building"
+  },
+  {
+    "block": "minecraft:deepslate",
+    "rgb": [
+      84,
+      84,
+      86
+    ],
+    "category": "building"
+  },
+  {
+    "block": "minecraft:deepslate_bricks",
+    "rgb": [
+      71,
+      71,
+      71
+    ],
+    "category": "masonry"
+  },
+  {
+    "block": "minecraft:deepslate_tiles",
+    "rgb": [
+      55,
+      55,
+      55
+    ],
+    "category": "masonry"
+  },
+  {
+    "block": "minecraft:diamond_block",
+    "rgb": [
+      98,
+      237,
+      228
+    ],
+    "category": "mineral"
+  },
+  {
+    "block": "minecraft:diorite",
+    "rgb": [
+      189,
+      188,
+      189
+    ],
+    "category": "building"
+  },
+  {
+    "block": "minecraft:dirt",
+    "rgb": [
+      134,
+      96,
+      67
+    ],
+    "category": "building"
+  },
+  {
+    "block": "minecraft:dripstone_block",
+    "rgb": [
+      134,
+      108,
+      93
+    ],
+    "category": "building"
+  },
+  {
+    "block": "minecraft:emerald_block",
+    "rgb": [
+      42,
+      203,
+      88
+    ],
+    "category": "mineral"
+  },
+  {
+    "block": "minecraft:end_stone",
+    "rgb": [
+      220,
+      223,
+      158
+    ],
+    "category": "building"
+  },
+  {
+    "block": "minecraft:end_stone_bricks",
+    "rgb": [
+      218,
+      224,
+      162
+    ],
+    "category": "masonry"
+  },
+  {
+    "block": "minecraft:glowstone",
+    "rgb": [
+      172,
+      131,
+      84
+    ],
+    "category": "building"
+  },
+  {
+    "block": "minecraft:gold_block",
+    "rgb": [
+      246,
+      208,
+      62
+    ],
+    "category": "mineral"
+  },
+  {
+    "block": "minecraft:granite",
+    "rgb": [
+      149,
+      103,
+      86
+    ],
+    "category": "building"
+  },
+  {
+    "block": "minecraft:gray_concrete",
+    "rgb": [
+      55,
+      58,
+      62
+    ],
+    "category": "concrete"
+  },
+  {
+    "block": "minecraft:gray_terracotta",
+    "rgb": [
+      58,
+      42,
+      36
+    ],
+    "category": "terracotta"
+  },
+  {
+    "block": "minecraft:gray_wool",
+    "rgb": [
+      63,
+      68,
+      72
+    ],
+    "category": "wool"
+  },
+  {
+    "block": "minecraft:green_concrete",
+    "rgb": [
+      73,
+      91,
+      36
+    ],
+    "category": "concrete"
+  },
+  {
+    "block": "minecraft:green_terracotta",
+    "rgb": [
+      76,
+      83,
+      42
+    ],
+    "category": "terracotta"
+  },
+  {
+    "block": "minecraft:green_wool",
+    "rgb": [
+      85,
+      110,
+      28
+    ],
+    "category": "wool"
+  },
+  {
+    "block": "minecraft:honeycomb_block",
+    "rgb": [
+      229,
+      148,
+      30
+    ],
+    "category": "building"
+  },
+  {
+    "block": "minecraft:iron_block",
+    "rgb": [
+      220,
+      220,
+      220
+    ],
+    "category": "mineral"
+  },
+  {
+    "block": "minecraft:jungle_planks",
+    "rgb": [
+      160,
+      115,
+      81
+    ],
+    "category": "wood"
+  },
+  {
+    "block": "minecraft:lapis_block",
+    "rgb": [
+      31,
+      67,
+      140
+    ],
+    "category": "mineral"
+  },
+  {
+    "block": "minecraft:light_blue_concrete",
+    "rgb": [
+      36,
+      137,
+      199
+    ],
+    "category": "concrete"
+  },
+  {
+    "block": "minecraft:light_blue_terracotta",
+    "rgb": [
+      113,
+      109,
+      138
+    ],
+    "category": "terracotta"
+  },
+  {
+    "block": "minecraft:light_blue_wool",
+    "rgb": [
+      58,
+      175,
+      217
+    ],
+    "category": "wool"
+  },
+  {
+    "block": "minecraft:light_gray_concrete",
+    "rgb": [
+      125,
+      125,
+      115
+    ],
+    "category": "concrete"
+  },
+  {
+    "block": "minecraft:light_gray_terracotta",
+    "rgb": [
+      135,
+      107,
+      98
+    ],
+    "category": "terracotta"
+  },
+  {
+    "block": "minecraft:light_gray_wool",
+    "rgb": [
+      142,
+      142,
+      135
+    ],
+    "category": "wool"
+  },
+  {
+    "block": "minecraft:lime_concrete",
+    "rgb": [
+      94,
+      169,
+      24
+    ],
+    "category": "concrete"
+  },
+  {
+    "block": "minecraft:lime_terracotta",
+    "rgb": [
+      104,
+      118,
+      53
+    ],
+    "category": "terracotta"
+  },
+  {
+    "block": "minecraft:lime_wool",
+    "rgb": [
+      112,
+      185,
+      26
+    ],
+    "category": "wool"
+  },
+  {
+    "block": "minecraft:magenta_concrete",
+    "rgb": [
+      169,
+      48,
+      159
+    ],
+    "category": "concrete"
+  },
+  {
+    "block": "minecraft:magenta_terracotta",
+    "rgb": [
+      150,
+      88,
+      109
+    ],
+    "category": "terracotta"
+  },
+  {
+    "block": "minecraft:magenta_wool",
+    "rgb": [
+      190,
+      69,
+      180
+    ],
+    "category": "wool"
+  },
+  {
+    "block": "minecraft:magma_block",
+    "rgb": [
+      143,
+      63,
+      32
+    ],
+    "category": "building"
+  },
+  {
+    "block": "minecraft:mangrove_planks",
+    "rgb": [
+      118,
+      54,
+      49
+    ],
+    "category": "wood"
+  },
+  {
+    "block": "minecraft:moss_block",
+    "rgb": [
+      89,
+      110,
+      45
+    ],
+    "category": "building"
+  },
+  {
+    "block": "minecraft:mossy_cobblestone",
+    "rgb": [
+      110,
+      118,
+      95
+    ],
+    "category": "building"
+  },
+  {
+    "block": "minecraft:mossy_stone_bricks",
+    "rgb": [
+      115,
+      121,
+      105
+    ],
+    "category": "masonry"
+  },
+  {
+    "block": "minecraft:mud",
+    "rgb": [
+      60,
+      57,
+      61
+    ],
+    "category": "building"
+  },
+  {
+    "block": "minecraft:mud_bricks",
+    "rgb": [
+      137,
+      104,
+      79
+    ],
+    "category": "masonry"
+  },
+  {
+    "block": "minecraft:nether_bricks",
+    "rgb": [
+      44,
+      22,
+      26
+    ],
+    "category": "masonry"
+  },
+  {
+    "block": "minecraft:nether_wart_block",
+    "rgb": [
+      115,
+      3,
+      2
+    ],
+    "category": "building"
+  },
+  {
+    "block": "minecraft:netherite_block",
+    "rgb": [
+      67,
+      61,
+      64
+    ],
+    "category": "building"
+  },
+  {
+    "block": "minecraft:netherrack",
+    "rgb": [
+      98,
+      38,
+      38
+    ],
+    "category": "building"
+  },
+  {
+    "block": "minecraft:oak_planks",
+    "rgb": [
+      162,
+      131,
+      79
+    ],
+    "category": "wood"
+  },
+  {
+    "block": "minecraft:obsidian",
+    "rgb": [
+      15,
+      11,
+      25
+    ],
+    "category": "building"
+  },
+  {
+    "block": "minecraft:ochre_froglight",
+    "rgb": [
+      248,
+      239,
+      194
+    ],
+    "category": "building"
+  },
+  {
+    "block": "minecraft:orange_concrete",
+    "rgb": [
+      224,
+      97,
+      1
+    ],
+    "category": "concrete"
+  },
+  {
+    "block": "minecraft:orange_terracotta",
+    "rgb": [
+      162,
+      84,
+      38
+    ],
+    "category": "terracotta"
+  },
+  {
+    "block": "minecraft:orange_wool",
+    "rgb": [
+      241,
+      118,
+      20
+    ],
+    "category": "wool"
+  },
+  {
+    "block": "minecraft:packed_mud",
+    "rgb": [
+      142,
+      107,
+      80
+    ],
+    "category": "building"
+  },
+  {
+    "block": "minecraft:pale_moss_block",
+    "rgb": [
+      107,
+      112,
+      105
+    ],
+    "category": "building"
+  },
+  {
+    "block": "minecraft:pale_oak_planks",
+    "rgb": [
+      228,
+      218,
+      216
+    ],
+    "category": "wood"
+  },
+  {
+    "block": "minecraft:pearlescent_froglight",
+    "rgb": [
+      241,
+      233,
+      234
+    ],
+    "category": "building"
+  },
+  {
+    "block": "minecraft:pink_concrete",
+    "rgb": [
+      214,
+      101,
+      143
+    ],
+    "category": "concrete"
+  },
+  {
+    "block": "minecraft:pink_terracotta",
+    "rgb": [
+      162,
+      78,
+      79
+    ],
+    "category": "terracotta"
+  },
+  {
+    "block": "minecraft:pink_wool",
+    "rgb": [
+      238,
+      141,
+      172
+    ],
+    "category": "wool"
+  },
+  {
+    "block": "minecraft:polished_andesite",
+    "rgb": [
+      132,
+      135,
+      134
+    ],
+    "category": "masonry"
+  },
+  {
+    "block": "minecraft:polished_basalt",
+    "rgb": [
+      94,
+      93,
+      96
+    ],
+    "category": "masonry"
+  },
+  {
+    "block": "minecraft:polished_blackstone",
+    "rgb": [
+      53,
+      49,
+      57
+    ],
+    "category": "masonry"
+  },
+  {
+    "block": "minecraft:polished_blackstone_bricks",
+    "rgb": [
+      48,
+      43,
+      50
+    ],
+    "category": "masonry"
+  },
+  {
+    "block": "minecraft:polished_cinnabar",
+    "rgb": [
+      153,
+      58,
+      55
+    ],
+    "category": "masonry"
+  },
+  {
+    "block": "minecraft:polished_deepslate",
+    "rgb": [
+      72,
+      73,
+      73
+    ],
+    "category": "masonry"
+  },
+  {
+    "block": "minecraft:polished_diorite",
+    "rgb": [
+      193,
+      193,
+      195
+    ],
+    "category": "masonry"
+  },
+  {
+    "block": "minecraft:polished_granite",
+    "rgb": [
+      154,
+      107,
+      89
+    ],
+    "category": "masonry"
+  },
+  {
+    "block": "minecraft:polished_sulfur",
+    "rgb": [
+      188,
+      170,
+      91
+    ],
+    "category": "masonry"
+  },
+  {
+    "block": "minecraft:polished_tuff",
+    "rgb": [
+      98,
+      104,
+      100
+    ],
+    "category": "masonry"
+  },
+  {
+    "block": "minecraft:prismarine",
+    "rgb": [
+      99,
+      156,
+      151
+    ],
+    "category": "building"
+  },
+  {
+    "block": "minecraft:prismarine_bricks",
+    "rgb": [
+      99,
+      172,
+      158
+    ],
+    "category": "masonry"
+  },
+  {
+    "block": "minecraft:purple_concrete",
+    "rgb": [
+      100,
+      32,
+      156
+    ],
+    "category": "concrete"
+  },
+  {
+    "block": "minecraft:purple_terracotta",
+    "rgb": [
+      118,
+      70,
+      86
+    ],
+    "category": "terracotta"
+  },
+  {
+    "block": "minecraft:purple_wool",
+    "rgb": [
+      122,
+      42,
+      173
+    ],
+    "category": "wool"
+  },
+  {
+    "block": "minecraft:purpur_block",
+    "rgb": [
+      170,
+      126,
+      170
+    ],
+    "category": "building"
+  },
+  {
+    "block": "minecraft:quartz_block",
+    "rgb": [
+      236,
+      230,
+      223
+    ],
+    "category": "building"
+  },
+  {
+    "block": "minecraft:quartz_bricks",
+    "rgb": [
+      235,
+      229,
+      222
+    ],
+    "category": "masonry"
+  },
+  {
+    "block": "minecraft:raw_copper_block",
+    "rgb": [
+      154,
+      106,
+      79
+    ],
+    "category": "mineral"
+  },
+  {
+    "block": "minecraft:raw_gold_block",
+    "rgb": [
+      222,
+      169,
+      47
+    ],
+    "category": "mineral"
+  },
+  {
+    "block": "minecraft:raw_iron_block",
+    "rgb": [
+      166,
+      136,
+      107
+    ],
+    "category": "mineral"
+  },
+  {
+    "block": "minecraft:red_concrete",
+    "rgb": [
+      142,
+      33,
+      33
+    ],
+    "category": "concrete"
+  },
+  {
+    "block": "minecraft:red_nether_bricks",
+    "rgb": [
+      70,
+      7,
+      9
+    ],
+    "category": "masonry"
+  },
+  {
+    "block": "minecraft:red_sandstone",
+    "rgb": [
+      185,
+      99,
+      30
+    ],
+    "category": "building"
+  },
+  {
+    "block": "minecraft:red_terracotta",
+    "rgb": [
+      143,
+      61,
+      47
+    ],
+    "category": "terracotta"
+  },
+  {
+    "block": "minecraft:red_wool",
+    "rgb": [
+      161,
+      39,
+      35
+    ],
+    "category": "wool"
+  },
+  {
+    "block": "minecraft:redstone_block",
+    "rgb": [
+      176,
+      25,
+      5
+    ],
+    "category": "building"
+  },
+  {
+    "block": "minecraft:resin_block",
+    "rgb": [
+      217,
+      99,
+      25
+    ],
+    "category": "building"
+  },
+  {
+    "block": "minecraft:resin_bricks",
+    "rgb": [
+      206,
+      88,
+      24
+    ],
+    "category": "masonry"
+  },
+  {
+    "block": "minecraft:sandstone",
+    "rgb": [
+      219,
+      207,
+      160
+    ],
+    "category": "building"
+  },
+  {
+    "block": "minecraft:sculk",
+    "rgb": [
+      13,
+      30,
+      36
+    ],
+    "category": "building"
+  },
+  {
+    "block": "minecraft:sea_lantern",
+    "rgb": [
+      172,
+      200,
+      190
+    ],
+    "category": "building"
+  },
+  {
+    "block": "minecraft:shroomlight",
+    "rgb": [
+      241,
+      147,
+      71
+    ],
+    "category": "building"
+  },
+  {
+    "block": "minecraft:smooth_basalt",
+    "rgb": [
+      73,
+      72,
+      78
+    ],
+    "category": "building"
+  },
+  {
+    "block": "minecraft:smooth_quartz",
+    "rgb": [
+      237,
+      230,
+      224
+    ],
+    "category": "building"
+  },
+  {
+    "block": "minecraft:smooth_red_sandstone",
+    "rgb": [
+      181,
+      98,
+      31
+    ],
+    "category": "building"
+  },
+  {
+    "block": "minecraft:smooth_sandstone",
+    "rgb": [
+      224,
+      214,
+      170
+    ],
+    "category": "building"
+  },
+  {
+    "block": "minecraft:smooth_stone",
+    "rgb": [
+      159,
+      159,
+      159
+    ],
+    "category": "building"
+  },
+  {
+    "block": "minecraft:soul_sand",
+    "rgb": [
+      81,
+      62,
+      51
+    ],
+    "category": "building"
+  },
+  {
+    "block": "minecraft:soul_soil",
+    "rgb": [
+      76,
+      58,
+      47
+    ],
+    "category": "building"
+  },
+  {
+    "block": "minecraft:spruce_planks",
+    "rgb": [
+      115,
+      85,
+      49
+    ],
+    "category": "wood"
+  },
+  {
+    "block": "minecraft:stone",
+    "rgb": [
+      126,
+      126,
+      126
+    ],
+    "category": "building"
+  },
+  {
+    "block": "minecraft:stone_bricks",
+    "rgb": [
+      122,
+      122,
+      122
+    ],
+    "category": "masonry"
+  },
+  {
+    "block": "minecraft:stripped_acacia_log",
+    "rgb": [
+      170,
+      92,
+      56
+    ],
+    "category": "wood"
+  },
+  {
+    "block": "minecraft:stripped_bamboo_block",
+    "rgb": [
+      186,
+      166,
+      77
+    ],
+    "category": "building"
+  },
+  {
+    "block": "minecraft:stripped_birch_log",
+    "rgb": [
+      194,
+      174,
+      117
+    ],
+    "category": "wood"
+  },
+  {
+    "block": "minecraft:stripped_cherry_log",
+    "rgb": [
+      218,
+      155,
+      153
+    ],
+    "category": "wood"
+  },
+  {
+    "block": "minecraft:stripped_crimson_stem",
+    "rgb": [
+      130,
+      57,
+      86
+    ],
+    "category": "wood"
+  },
+  {
+    "block": "minecraft:stripped_dark_oak_log",
+    "rgb": [
+      69,
+      51,
+      29
+    ],
+    "category": "wood"
+  },
+  {
+    "block": "minecraft:stripped_jungle_log",
+    "rgb": [
+      169,
+      128,
+      83
+    ],
+    "category": "wood"
+  },
+  {
+    "block": "minecraft:stripped_mangrove_log",
+    "rgb": [
+      114,
+      49,
+      46
+    ],
+    "category": "wood"
+  },
+  {
+    "block": "minecraft:stripped_oak_log",
+    "rgb": [
+      169,
+      137,
+      82
+    ],
+    "category": "wood"
+  },
+  {
+    "block": "minecraft:stripped_pale_oak_log",
+    "rgb": [
+      241,
+      233,
+      231
+    ],
+    "category": "wood"
+  },
+  {
+    "block": "minecraft:stripped_spruce_log",
+    "rgb": [
+      115,
+      88,
+      51
+    ],
+    "category": "wood"
+  },
+  {
+    "block": "minecraft:stripped_warped_stem",
+    "rgb": [
+      55,
+      140,
+      136
+    ],
+    "category": "wood"
+  },
+  {
+    "block": "minecraft:sulfur",
+    "rgb": [
+      190,
+      175,
+      102
+    ],
+    "category": "building"
+  },
+  {
+    "block": "minecraft:sulfur_bricks",
+    "rgb": [
+      187,
+      168,
+      91
+    ],
+    "category": "masonry"
+  },
+  {
+    "block": "minecraft:terracotta",
+    "rgb": [
+      152,
+      94,
+      68
+    ],
+    "category": "building"
+  },
+  {
+    "block": "minecraft:tuff",
+    "rgb": [
+      108,
+      109,
+      103
+    ],
+    "category": "building"
+  },
+  {
+    "block": "minecraft:tuff_bricks",
+    "rgb": [
+      98,
+      103,
+      95
+    ],
+    "category": "masonry"
+  },
+  {
+    "block": "minecraft:verdant_froglight",
+    "rgb": [
+      220,
+      240,
+      218
+    ],
+    "category": "building"
+  },
+  {
+    "block": "minecraft:warped_nylium",
+    "rgb": [
+      71,
+      72,
+      66
+    ],
+    "category": "building"
+  },
+  {
+    "block": "minecraft:warped_planks",
+    "rgb": [
+      43,
+      105,
+      99
+    ],
+    "category": "wood"
+  },
+  {
+    "block": "minecraft:warped_wart_block",
+    "rgb": [
+      23,
+      120,
+      121
+    ],
+    "category": "building"
+  },
+  {
+    "block": "minecraft:waxed_copper_block",
+    "rgb": [
+      192,
+      108,
+      80
+    ],
+    "category": "mineral"
+  },
+  {
+    "block": "minecraft:waxed_exposed_copper",
+    "rgb": [
+      161,
+      126,
+      104
+    ],
+    "category": "mineral"
+  },
+  {
+    "block": "minecraft:waxed_oxidized_copper",
+    "rgb": [
+      82,
+      163,
+      133
+    ],
+    "category": "mineral"
+  },
+  {
+    "block": "minecraft:waxed_weathered_copper",
+    "rgb": [
+      108,
+      153,
+      110
+    ],
+    "category": "mineral"
+  },
+  {
+    "block": "minecraft:white_concrete",
+    "rgb": [
+      207,
+      213,
+      214
+    ],
+    "category": "concrete"
+  },
+  {
+    "block": "minecraft:white_terracotta",
+    "rgb": [
+      210,
+      178,
+      161
+    ],
+    "category": "terracotta"
+  },
+  {
+    "block": "minecraft:white_wool",
+    "rgb": [
+      234,
+      236,
+      237
+    ],
+    "category": "wool"
+  },
+  {
+    "block": "minecraft:yellow_concrete",
+    "rgb": [
+      241,
+      175,
+      21
+    ],
+    "category": "concrete"
+  },
+  {
+    "block": "minecraft:yellow_terracotta",
+    "rgb": [
+      186,
+      133,
+      35
+    ],
+    "category": "terracotta"
+  },
+  {
+    "block": "minecraft:yellow_wool",
+    "rgb": [
+      249,
+      198,
+      40
+    ],
+    "category": "wool"
+  }
+]
