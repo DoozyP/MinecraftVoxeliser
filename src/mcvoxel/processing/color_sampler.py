@@ -6,6 +6,7 @@ import numpy as np
 import trimesh
 from PIL import Image
 from scipy.spatial import cKDTree
+from collections.abc import Callable
 
 from mcvoxel.models import Voxel, VoxelModel
 
@@ -149,6 +150,7 @@ def sample_model_colors(
     *,
     batch_size: int = 512,
     alpha_threshold: int = 16,
+    progress_callback: Callable[[float, int, int], None] | None = None,
 ) -> tuple[VoxelModel, int]:
     surface_indices = surface_voxel_indices(model)
     if not surface_indices:
@@ -211,6 +213,9 @@ def sample_model_colors(
                 material_names.get(int(face_material_indices[triangle_id]))
                 for triangle_id in triangle_ids
             )
+        if progress_callback:
+            completed = min(start + len(batch), len(points))
+            progress_callback(completed / len(points), completed, len(points))
     sampled = np.concatenate(surface_colors, axis=0)
 
     colors = np.empty((len(model.voxels), 3), dtype=np.uint8)

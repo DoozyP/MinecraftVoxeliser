@@ -18,6 +18,7 @@ from mcvoxel.processing.normalize import normalize_mesh
 from mcvoxel.processing.orient import rotate_mesh
 from mcvoxel.processing.palette_matcher import match_palette
 from mcvoxel.processing.voxelize import voxelize_mesh
+from mcvoxel.progress import ConversionProgress, ProgressCallback
 
 DEFAULT_DATA_VERSION = 3953  # Minecraft Java 1.21
 
@@ -119,9 +120,17 @@ def convert(
     max_block_types: int = 0,
     hidden_bones: tuple[str, ...] = (),
     resource_pack: Path | None = None,
+    progress_callback: ProgressCallback | None = None,
 ) -> None:
     logger = logging.getLogger("mcvoxel")
     name = input_path.stem
+    history_key = "|".join(
+        (str(input_path.resolve()), str(height), palette_name, voxel_mode, str(bool(previews)))
+    )
+    progress = ConversionProgress(
+        output_dir.parent / ".mcvoxel-timings.json", history_key, progress_callback
+    )
+    progress.begin("load")
     logger.info("[1/9] Loading model...")
     pose_name = None
     if pose_path:
@@ -148,19 +157,30 @@ def convert(
     warnings = model_warnings(mesh, height)
     for warning in warnings:
         logger.warning("      WARNING: %s", warning)
+    progress.finish("load")
+    progress.begin("normalise")
     logger.info("[2/9] Normalising to %d blocks high...", height)
     mesh = normalize_mesh(mesh, height)
+    progress.finish("normalise")
 
+    progress.begin("voxelise")
     logger.info("[3/9] Voxelising...")
     model = voxelize_mesh(mesh, str(input_path), mode=voxel_mode)
     logger.info(
         "      %s occupied voxels (%d x %d x %d)",
         f"{len(model.voxels):,}", model.width, model.height, model.depth,
     )
+    progress.finish("voxelise")
 
+    progress.begin("sample")
     logger.info("[4/9] Sampling surface texture colours...")
     model, surface_count = sample_model_colors(
-        mesh, model, alpha_threshold=alpha_threshold
+        mesh,
+        model,
+        alpha_threshold=alpha_threshold,
+        progress_callback=lambda fraction, completed, total: progress.report(
+            fraction, f"{completed:,} / {total:,} surface voxels"
+        ),
     )
     logger.info("      %s surface voxels", f"{surface_count:,}")
     expected_materials = set(mesh.metadata.get("source_materials", {}).values())
@@ -170,7 +190,9 @@ def convert(
         warning = "Source materials produced no blocks: " + ", ".join(missing_materials)
         warnings = (*warnings, warning)
         logger.warning("      WARNING: %s", warning)
+    progress.finish("sample")
 
+    progress.begin("match")
     logger.info("[5/9] Matching the %s Minecraft palette...", palette_name)
     palette = load_palette(palette_name)
     if excluded_blocks:
@@ -241,15 +263,21 @@ def convert(
         model = force_material_blocks(model, material_overrides)
     unique_blocks = len({voxel.minecraft_block for voxel in model.voxels})
     logger.info("      %d blocks selected", unique_blocks)
+    progress.finish("match")
 
+    progress.begin("schematic")
     logger.info("[6/9] Exporting Sponge schematic v3...")
     schematic_path = export_schematic(
         model, output_dir / f"{name}.schem", name=name, data_version=data_version
     )
+    progress.finish("schematic")
 
+    progress.begin("materials")
     logger.info("[7/9] Writing material lists...")
     material_paths = export_materials(model, output_dir)
+    progress.finish("materials")
 
+    progress.begin("metadata")
     logger.info("[8/9] Writing metadata...")
     metadata_path = export_metadata(
         model,
@@ -269,12 +297,16 @@ def convert(
         alpha_threshold=alpha_threshold,
         max_block_types=max_block_types,
     )
+    progress.finish("metadata")
     preview_paths = ()
+    progress.begin("previews")
     logger.info("[9/9] Creating previews...")
     if previews:
         preview_paths = export_previews(model, output_dir, palette, resource_pack)
     else:
         logger.info("      skipped")
+    progress.finish("previews")
+    progress.save()
     outputs = (schematic_path, metadata_path, *material_paths, *preview_paths)
     logger.info("DONE\n%s", "\n".join(str(path) for path in outputs))
 

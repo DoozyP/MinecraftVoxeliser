@@ -59,6 +59,14 @@ conversion logging, five preview angles, material counts, and output-folder
 access. Selecting an exported material enables quick exclusion or replacement
 before regenerating the model.
 
+Conversions use a determinate progress bar and display a live ETA. Each stage
+reports its elapsed time, and texture sampling reports processed surface voxels
+and overall completion. Timing history for the last five matching runs is kept
+locally in `output/.mcvoxel-timings.json`, so repeated conversions of the same
+model, height, palette, geometry mode, and preview setting become more accurate.
+The first run uses measured progress and is marked as calculating until enough
+work has completed to estimate the remainder.
+
 Rigged GLB/glTF models also show a **Pose** panel. Select a bone in the tree,
 adjust its X/Y/Z rotation, and the **Live pose** tab refreshes automatically
 after a short pause. This fast shaded-mesh preview does not voxelise or export

@@ -41,6 +41,7 @@ from mcvoxel.importers.model_loader import inspect_rig
 from mcvoxel.models import PosePreset, load_palette, load_pose, save_pose
 from mcvoxel.palette_editor import PaletteEditorDialog
 from mcvoxel.pose_preview import arcball_vector, camera_rotation, render_pose_preview, rotation_between
+from mcvoxel.progress import format_duration
 
 PREVIEWS = (
     ("Front", "preview_front.png"),
@@ -64,6 +65,7 @@ class ConversionWorker(QThread):
     message = Signal(str)
     succeeded = Signal(str)
     failed = Signal(str)
+    progress_changed = Signal(int, str)
 
     def __init__(self, settings: dict[str, object]) -> None:
         super().__init__()
@@ -76,7 +78,12 @@ class ConversionWorker(QThread):
         logger.addHandler(handler)
         logger.setLevel(logging.INFO)
         try:
-            convert(**self.settings)
+            convert(
+                **self.settings,
+                progress_callback=lambda percent, eta, _detail: self.progress_changed.emit(
+                    percent, f"ETA {format_duration(eta)}"
+                ),
+            )
         except Exception as exc:  # GUI boundary: report importer/library failures cleanly.
             self.failed.emit(f"{type(exc).__name__}: {exc}")
         else:
@@ -407,9 +414,11 @@ class MainWindow(QMainWindow):
         self.progress = QProgressBar()
         self.progress.setRange(0, 100)
         self.progress.setValue(0)
+        self.eta_label = QLabel("ETA —")
         actions.addWidget(self.convert_button)
         actions.addWidget(self.open_output_button)
         actions.addWidget(self.progress, 1)
+        actions.addWidget(self.eta_label)
         layout.addLayout(actions)
 
         splitter = QSplitter(Qt.Orientation.Horizontal)
@@ -796,18 +805,26 @@ class MainWindow(QMainWindow):
             return
         self.log.clear()
         self.material_table.setRowCount(0)
-        self.progress.setRange(0, 0)
+        self.progress.setRange(0, 100)
+        self.progress.setValue(0)
+        self.eta_label.setText("Calculating ETA…")
         self.convert_button.setEnabled(False)
         self.open_output_button.setEnabled(False)
         self.worker = ConversionWorker(settings)
         self.worker.message.connect(self.log.appendPlainText)
+        self.worker.progress_changed.connect(self._conversion_progress)
         self.worker.failed.connect(self._conversion_failed)
         self.worker.succeeded.connect(self._conversion_succeeded)
         self.worker.start()
 
+    def _conversion_progress(self, percent: int, eta: str) -> None:
+        self.progress.setValue(percent)
+        self.eta_label.setText(eta)
+
     def _conversion_failed(self, message: str) -> None:
         self.progress.setRange(0, 100)
         self.progress.setValue(0)
+        self.eta_label.setText("ETA —")
         self.convert_button.setEnabled(True)
         self.log.appendPlainText(f"ERROR: {message}")
         QMessageBox.critical(self, "Conversion failed", message)
@@ -816,6 +833,7 @@ class MainWindow(QMainWindow):
         output_dir = Path(output)
         self.progress.setRange(0, 100)
         self.progress.setValue(100)
+        self.eta_label.setText("Complete")
         self.convert_button.setEnabled(True)
         self.open_output_button.setEnabled(True)
         for _title, filename in PREVIEWS:
