@@ -56,7 +56,7 @@ def _parser() -> argparse.ArgumentParser:
     convert.add_argument(
         "--palette",
         default="pokemon",
-        help="pokemon, concrete, wool, terracotta, or a custom palette JSON path",
+        help="pokemon, latest-no-gravity, concrete, wool, terracotta, or a custom palette JSON path",
     )
     convert.add_argument(
         "--exclude-block",

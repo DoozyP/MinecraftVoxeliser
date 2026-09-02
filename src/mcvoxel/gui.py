@@ -327,7 +327,9 @@ class MainWindow(QMainWindow):
         palette_group = QGroupBox("Block palette")
         palette_form = QFormLayout(palette_group)
         self.palette = QComboBox()
-        self.palette.addItems(["pokemon", "concrete", "wool", "terracotta"])
+        self.palette.addItems(
+            ["pokemon", "latest-no-gravity", "concrete", "wool", "terracotta"]
+        )
         palette_row = QWidget()
         palette_row_layout = QHBoxLayout(palette_row)
         palette_row_layout.setContentsMargins(0, 0, 0, 0)

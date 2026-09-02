@@ -64,3 +64,21 @@ def test_custom_palette_save_and_load_round_trip(tmp_path) -> None:
     )
     path = save_palette(entries, tmp_path / "green.json")
     assert load_palette(str(path)) == entries
+
+
+def test_latest_palette_contains_only_non_gravity_full_blocks() -> None:
+    palette = load_palette("latest-no-gravity")
+    blocks = {entry.block for entry in palette}
+    assert len(palette) >= 350
+    assert "minecraft:stone" in blocks
+    assert "minecraft:white_concrete" in blocks
+    for excluded in (
+        "minecraft:sand",
+        "minecraft:red_sand",
+        "minecraft:gravel",
+        "minecraft:white_concrete_powder",
+        "minecraft:anvil",
+        "minecraft:dragon_egg",
+        "minecraft:oak_slab",
+    ):
+        assert excluded not in blocks

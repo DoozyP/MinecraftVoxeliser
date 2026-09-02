@@ -157,6 +157,20 @@ mcvoxel convert model.obj --height 60 --output output/model --palette concrete
 mcvoxel convert model.obj --height 60 --output output/model --palette my_palette.json
 ```
 
+The built-in `latest-no-gravity` palette is generated from the official
+Minecraft Java 26.2 client assets. It contains 371 textured, full-cube building
+blocks and excludes every gravity-affected family, including sand, red sand,
+gravel, suspicious sand/gravel, all concrete powders, anvils, and dragon eggs.
+It also excludes partial shapes such as slabs, stairs, walls, and fences so the
+schematic dimensions remain reliable:
+
+```console
+mcvoxel convert model.glb --height 60 --palette latest-no-gravity --output output/model
+```
+
+The reproducible generator is `scripts/generate_minecraft_palette.py`; pass it
+an official client JAR whenever a newer Minecraft release becomes available.
+
 Rotate a model before it is centred, scaled, and voxelised. X/Z rotations can
 exchange the source vertical axis with Minecraft's Y axis:
 
