@@ -36,7 +36,7 @@ def discover_models(path: str | Path) -> tuple[Path, ...]:
 def _local_uri(base: Path, uri: str) -> Path | None:
     if uri.startswith(("data:", "http://", "https://")):
         return None
-    return base / Path(unquote(uri.replace("/", "\\")))
+    return base / Path(unquote(uri).replace("\\", "/"))
 
 
 def validate_model_files(path: str | Path) -> ValidationResult:
@@ -49,6 +49,8 @@ def validate_model_files(path: str | Path) -> ValidationResult:
 
     missing: list[Path] = []
     warnings: list[str] = []
+    if suffix == ".stl":
+        warnings.append("STL has no standard textures or colours; default grey will be used. Force a block for material STL to choose its block. STL has no skeleton for posing.")
     if suffix == ".gltf":
         try:
             payload = json.loads(model.read_text(encoding="utf-8"))

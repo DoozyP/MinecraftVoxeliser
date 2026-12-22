@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
     QGridLayout,
     QGroupBox,
     QHBoxLayout,
+    QHeaderView,
     QInputDialog,
     QLabel,
     QLineEdit,
@@ -24,6 +25,8 @@ from PySide6.QtWidgets import (
     QPlainTextEdit,
     QProgressBar,
     QPushButton,
+    QScrollArea,
+    QSizePolicy,
     QSpinBox,
     QSplitter,
     QTabWidget,
@@ -42,6 +45,7 @@ from mcvoxel.models import PosePreset, load_palette, load_pose, save_pose
 from mcvoxel.palette_editor import PaletteEditorDialog
 from mcvoxel.pose_preview import arcball_vector, camera_rotation, render_pose_preview, rotation_between
 from mcvoxel.progress import format_duration
+from mcvoxel.theme import apply_dark_theme
 
 PREVIEWS = (
     ("Front", "preview_front.png"),
@@ -120,8 +124,10 @@ class PreviewLabel(QLabel):
     def __init__(self) -> None:
         super().__init__("Drop a model here or use Browse")
         self.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.setMinimumSize(420, 360)
-        self.setStyleSheet("background: #eef0f3; border: 1px solid #c9ced6; color: #56606d;")
+        self.setMinimumSize(270, 160)
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
+        self.setWordWrap(True)
+        self.setObjectName("preview")
         self._source: Path | None = None
         self._pixmap: QPixmap | None = None
 
@@ -257,8 +263,11 @@ class InteractivePosePreview(PreviewLabel):
 class MainWindow(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
+        apply_dark_theme()
         self.setWindowTitle("Minecraft 3D Model Voxeliser")
-        self.resize(1180, 780)
+        self.resize(1160, 750)
+        self.model_ready = False
+        self.completed_output: Path | None = None
         self.setAcceptDrops(True)
         self.worker: ConversionWorker | None = None
         self.preview_labels: dict[str, PreviewLabel] = {}
@@ -279,13 +288,29 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(root)
         layout = QVBoxLayout(root)
 
-        input_group = QGroupBox("Model and output")
+        root.setObjectName("workspace")
+        layout.setContentsMargins(18, 14, 18, 14)
+        layout.setSpacing(10)
+        header = QHBoxLayout()
+        title = QLabel("Minecraft Voxeliser")
+        title.setObjectName("title")
+        header.addWidget(title)
+        header.addStretch()
+        self.summary = QLabel("Drop a model or folder to start")
+        header.addWidget(self.summary)
+        layout.addLayout(header)
+        self.inputs = input_group = QGroupBox()
         input_layout = QGridLayout(input_group)
         self.model_path = QLineEdit()
-        self.model_path.setPlaceholderText("Drop a .glb, .gltf, .obj, or a model folder")
+        self.model_path.textEdited.connect(self._model_edited)
+        self.model_path.editingFinished.connect(self._apply_model_path)
+        self.model_path.setAcceptDrops(False)
+        self.model_path.setPlaceholderText("Drop a .glb, .gltf, .obj, .stl, or a model folder")
         browse_model = QPushButton("Browse…")
         browse_model.clicked.connect(self._browse_model)
         self.output_path = QLineEdit()
+        self.output_path.setPlaceholderText("Choose a model to set the output folder automatically")
+        self.output_path.textChanged.connect(self._update_generate)
         browse_output = QPushButton("Browse…")
         browse_output.clicked.connect(self._browse_output)
         input_layout.addWidget(QLabel("Model"), 0, 0)
@@ -294,17 +319,22 @@ class MainWindow(QMainWindow):
         input_layout.addWidget(QLabel("Output"), 1, 0)
         input_layout.addWidget(self.output_path, 1, 1)
         input_layout.addWidget(browse_output, 1, 2)
-        self.validation_label = QLabel("Drag and drop a model or folder to begin")
+        self.validation_label = QLabel("Supported formats  •  GLB, glTF, OBJ and STL")
+        self.validation_label.setTextFormat(Qt.TextFormat.PlainText)
         self.validation_label.setWordWrap(True)
         input_layout.addWidget(self.validation_label, 2, 1, 1, 2)
         layout.addWidget(input_group)
 
-        settings_row = QHBoxLayout()
-        geometry_group = QGroupBox("Geometry")
+        workspace = QSplitter(Qt.Orientation.Horizontal)
+        workspace.setChildrenCollapsible(False)
+        self.settings = QTabWidget()
+        workspace.addWidget(self.settings)
+        geometry_group = QWidget()
         geometry_form = QFormLayout(geometry_group)
         self.height = QSpinBox()
         self.height.setRange(1, 256)
         self.height.setValue(40)
+        self.height.setSuffix(" blocks")
         geometry_form.addRow("Height", self.height)
         self.voxel_mode = QComboBox()
         self.voxel_mode.addItem("Solid (filled)", "solid")
@@ -329,11 +359,15 @@ class MainWindow(QMainWindow):
             combo.setCurrentText("0")
             self.rotations[axis.lower()] = combo
             geometry_form.addRow(f"Rotate {axis}", combo)
-        settings_row.addWidget(geometry_group)
+        geometry_form.addRow(self._hint(
+            "Rotation is in degrees. A higher block count adds detail and increases conversion time."
+        ))
 
-        palette_group = QGroupBox("Block palette")
+        palette_group = QWidget()
         palette_form = QFormLayout(palette_group)
         self.palette = QComboBox()
+        self.palette.setMinimumContentsLength(9)
+        self.palette.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self.palette.addItems(
             ["pokemon", "latest-no-gravity", "concrete", "wool", "terracotta"]
         )
@@ -364,17 +398,16 @@ class MainWindow(QMainWindow):
         resource_pack_layout = QHBoxLayout(resource_pack_row)
         resource_pack_layout.setContentsMargins(0, 0, 0, 0)
         self.resource_pack = QLineEdit()
-        self.resource_pack.setPlaceholderText("Automatic, or select a Minecraft JAR/resource pack")
+        self.resource_pack.setPlaceholderText("Automatic or JAR / ZIP")
         browse_resource_pack = QPushButton("Browse…")
         browse_resource_pack.clicked.connect(self._browse_resource_pack)
         resource_pack_layout.addWidget(self.resource_pack, 1)
         resource_pack_layout.addWidget(browse_resource_pack)
         palette_form.addRow("Preview textures", resource_pack_row)
-        settings_row.addWidget(palette_group, 1)
-        layout.addLayout(settings_row)
-
-        pose_group = QGroupBox("Pose (rigged GLB/glTF models)")
-        pose_layout = QHBoxLayout(pose_group)
+        palette_form.addRow(self._hint("Separate multiple block IDs or rules with commas."))
+        pose_group = QWidget()
+        pose_layout = QVBoxLayout(pose_group)
+        pose_layout.addWidget(self._hint("Rigged GLB or glTF only. Select a bone to rotate it or uncheck it to hide it."))
         self.bone_tree = QTreeWidget()
         self.bone_tree.setHeaderLabel("Bones — select to rotate; uncheck to hide")
         self.bone_tree.setMinimumHeight(120)
@@ -391,7 +424,7 @@ class MainWindow(QMainWindow):
             spin.valueChanged.connect(self._bone_rotation_changed)
             self.bone_rotations[axis] = spin
             pose_controls.addRow(f"Bone {axis.upper()}", spin)
-        pose_buttons = QHBoxLayout()
+        pose_buttons = QGridLayout()
         for text, callback in (
             ("Load pose…", self._load_pose), ("Save pose…", self._save_pose),
             ("Mirror", self._mirror_selected_bone), ("Reset bone", self._reset_selected_bone),
@@ -399,14 +432,24 @@ class MainWindow(QMainWindow):
         ):
             button = QPushButton(text)
             button.clicked.connect(callback)
-            pose_buttons.addWidget(button)
+            pose_buttons.addWidget(button, *divmod(pose_buttons.count(), 2))
         pose_controls.addRow(pose_buttons)
         pose_layout.addLayout(pose_controls, 1)
-        layout.addWidget(pose_group)
+        for name, panel in (("Geometry", geometry_group), ("Block palette", palette_group), ("Pose", pose_group)):
+            scroll = QScrollArea()
+            scroll.setWidgetResizable(True)
+            scroll.setWidget(panel)
+            self.settings.addTab(scroll, name)
+        for field in (self.height, self.alpha_threshold, self.max_block_types, *self.bone_rotations.values()):
+            field.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.settings.setMinimumWidth(350)
+        self.settings.currentChanged.connect(self._settings_changed)
 
         actions = QHBoxLayout()
         self.convert_button = QPushButton("Generate preview and schematic")
         self.convert_button.setDefault(True)
+        self.convert_button.setObjectName("generate")
+        self.convert_button.setEnabled(False)
         self.convert_button.clicked.connect(self._start_conversion)
         self.open_output_button = QPushButton("Open output folder")
         self.open_output_button.clicked.connect(self._open_output)
@@ -419,9 +462,8 @@ class MainWindow(QMainWindow):
         actions.addWidget(self.open_output_button)
         actions.addWidget(self.progress, 1)
         actions.addWidget(self.eta_label)
-        layout.addLayout(actions)
-
-        splitter = QSplitter(Qt.Orientation.Horizontal)
+        splitter = QSplitter(Qt.Orientation.Vertical)
+        splitter.setChildrenCollapsible(False)
         self.preview_tabs = QTabWidget()
         for title, filename in PREVIEWS:
             label = PreviewLabel()
@@ -429,14 +471,21 @@ class MainWindow(QMainWindow):
             self.preview_tabs.addTab(label, title)
         self.pose_preview_label = InteractivePosePreview()
         self.preview_tabs.addTab(self.pose_preview_label, "Live pose")
+        self.preview_tabs.setCurrentWidget(self.pose_preview_label)
+        self.pose_preview_label.setText("Drop a model here or use Browse…")
         splitter.addWidget(self.preview_tabs)
+        self.details = QTabWidget()
 
         results = QWidget()
+        results.setObjectName("results")
         results_layout = QVBoxLayout(results)
-        results_layout.addWidget(QLabel("Exported materials"))
+        results_layout.setContentsMargins(6, 6, 6, 6)
         self.material_table = QTableWidget(0, 2)
+        self.material_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.material_table.verticalHeader().hide()
+        self.material_table.setShowGrid(False)
         self.material_table.setHorizontalHeaderLabels(["Minecraft block", "Count"])
-        self.material_table.horizontalHeader().setStretchLastSection(True)
+        self.material_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         self.material_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         results_layout.addWidget(self.material_table, 2)
         material_actions = QHBoxLayout()
@@ -447,13 +496,54 @@ class MainWindow(QMainWindow):
         material_actions.addWidget(exclude_selected)
         material_actions.addWidget(replace_selected)
         results_layout.addLayout(material_actions)
-        results_layout.addWidget(QLabel("Conversion log"))
+        self.material_actions = (exclude_selected, replace_selected)
+        self.material_table.itemSelectionChanged.connect(self._update_material_actions)
+        self._update_material_actions()
+        self.details.addTab(results, "Materials")
         self.log = QPlainTextEdit()
         self.log.setReadOnly(True)
-        results_layout.addWidget(self.log, 1)
-        splitter.addWidget(results)
-        splitter.setSizes([700, 420])
-        layout.addWidget(splitter, 1)
+        self.details.addTab(self.log, "Conversion log")
+        splitter.addWidget(self.details)
+        splitter.setSizes([360, 180])
+        workspace.addWidget(splitter)
+        workspace.setSizes([410, 710])
+        workspace.setStretchFactor(1, 1)
+        layout.addWidget(workspace, 1)
+        layout.addLayout(actions)
+
+    @staticmethod
+    def _hint(text: str) -> QLabel:
+        label = QLabel(text)
+        label.setObjectName("hint")
+        label.setWordWrap(True)
+        return label
+
+    def _settings_changed(self, index: int) -> None:
+        if index == 2:
+            self.preview_tabs.setCurrentWidget(self.pose_preview_label)
+
+    def _update_material_actions(self) -> None:
+        for button in self.material_actions:
+            button.setEnabled(bool(self.material_table.selectedItems()))
+
+    def _update_generate(self) -> None:
+        self.convert_button.setEnabled(
+            bool(self.output_path.text().strip()) and self.model_ready and self.inputs.isEnabled()
+        )
+
+    def _set_busy(self, busy: bool) -> None:
+        self.setAcceptDrops(not busy)
+        self.inputs.setEnabled(not busy)
+        self.settings.setEnabled(not busy)
+        self._update_generate()
+
+    def closeEvent(self, event) -> None:  # type: ignore[no-untyped-def]
+        if any(thread and thread.isRunning() for thread in (self.worker, self.pose_preview_worker)):
+            self.statusBar().showMessage("Wait for processing to finish before closing.", 4000)
+            event.ignore()
+            return
+        self.pose_preview_timer.stop()
+        super().closeEvent(event)
 
     @staticmethod
     def _comma_values(value: str) -> tuple[str, ...]:
@@ -490,32 +580,62 @@ class MainWindow(QMainWindow):
             self,
             "Select 3D model",
             str(Path.cwd() / "input"),
-            "3D models (*.glb *.gltf *.obj)",
+            "3D models (*.glb *.gltf *.obj *.stl)",
         )
         if filename:
             self._set_model(Path(filename))
 
+    def _model_edited(self) -> None:
+        self.model_ready = False
+        self._update_generate()
+        self.validation_label.setText("Press Enter to load the model or folder.")
+
+    def _apply_model_path(self) -> None:
+        if self.model_path.isModified() and self.model_path.text().strip():
+            self.model_path.setModified(False)
+            self._accept_dropped_path(Path(self.model_path.text().strip().strip('"')))
+
     def _set_model(self, path: Path) -> None:
         path = path.resolve()
+        self.pose_preview_timer.stop()
+        self._pose_preview_pending = False
+        self.pose_preview_label.mesh = None
+        self.pose_preview_label.clear_image()
+        self.pose_preview_label.setText("Loading model…")
+        self.preview_tabs.setCurrentWidget(self.pose_preview_label)
+        self.completed_output = None
+        self.open_output_button.setEnabled(False)
+        self.material_table.setRowCount(0)
+        self.log.clear()
+        self.progress.setValue(0)
+        self.eta_label.setText("ETA —")
+        self.summary.setTextFormat(Qt.TextFormat.PlainText)
+        self.summary.setText(path.name)
         self.model_path.setText(str(path))
         self.output_path.setText(str((Path.cwd() / "output" / f"{path.stem}-gui").resolve()))
         result = validate_model_files(path)
+        self.model_ready = result.valid
         if result.missing:
             message = "Missing required files:\n" + "\n".join(str(item) for item in result.missing)
-            self.validation_label.setText(message)
-            self.validation_label.setStyleSheet("color: #b42318;")
-            self.convert_button.setEnabled(False)
+            self.validation_label.setToolTip(message)
+            self.validation_label.setText(f"Missing {len(result.missing)} required file(s) — {result.missing[0].name}")
+            self.log.setPlainText(message)
+            self.details.setCurrentWidget(self.log)
+            self.validation_label.setStyleSheet("color: #ff928e;")
+            self.pose_preview_label.setText("Resolve missing files and reopen the model.")
         else:
+            self.validation_label.setToolTip("")
             message = "Model package is ready"
             if result.warnings:
                 message += " — " + "; ".join(result.warnings)
             self.validation_label.setText(message)
-            self.validation_label.setStyleSheet("color: #16794b;")
-            self.convert_button.setEnabled(True)
+            self.validation_label.setStyleSheet("color: #a5dd68;")
+        self._update_generate()
         for label in self.preview_labels.values():
             label.clear_image()
         self._load_rig(path)
-        self._schedule_pose_preview()
+        if self.model_ready:
+            self._schedule_pose_preview()
 
     def _load_rig(self, path: Path) -> None:
         self.bone_tree.clear()
@@ -681,9 +801,9 @@ class MainWindow(QMainWindow):
 
     def _start_pose_preview(self) -> None:
         model = Path(self.model_path.text())
-        if not model.is_file():
+        if not self.model_ready or not model.is_file():
             return
-        if self.pose_preview_worker and self.pose_preview_worker.isRunning():
+        if self.pose_preview_worker is not None:
             self._pose_preview_pending = True
             return
         self.pose_preview_label.setText("Updating pose preview…")
@@ -696,14 +816,18 @@ class MainWindow(QMainWindow):
         self.pose_preview_worker.start()
 
     def _pose_preview_ready(self, mesh) -> None:  # type: ignore[no-untyped-def]
-        self.pose_preview_label.set_mesh(mesh)
-        self.preview_tabs.setCurrentWidget(self.pose_preview_label)
+        if self.pose_preview_worker and self.pose_preview_worker.model == Path(self.model_path.text()):
+            self.pose_preview_label.set_mesh(mesh)
 
     def _pose_preview_failed(self, message: str) -> None:
+        if self.pose_preview_worker and self.pose_preview_worker.model != Path(self.model_path.text()):
+            return
+        self.pose_preview_label.mesh = None
         self.pose_preview_label.clear_image()
         self.pose_preview_label.setText(f"Pose preview unavailable\n{message}")
 
     def _pose_preview_finished(self) -> None:
+        self.pose_preview_worker = None
         if self._pose_preview_pending:
             self._pose_preview_pending = False
             self.pose_preview_timer.start(50)
@@ -808,8 +932,12 @@ class MainWindow(QMainWindow):
         self.progress.setRange(0, 100)
         self.progress.setValue(0)
         self.eta_label.setText("Calculating ETA…")
-        self.convert_button.setEnabled(False)
+        self._set_busy(True)
+        self.details.setCurrentWidget(self.log)
         self.open_output_button.setEnabled(False)
+        self.summary.setText("Converting…")
+        for label in self.preview_labels.values():
+            label.clear_image()
         self.worker = ConversionWorker(settings)
         self.worker.message.connect(self.log.appendPlainText)
         self.worker.progress_changed.connect(self._conversion_progress)
@@ -825,7 +953,8 @@ class MainWindow(QMainWindow):
         self.progress.setRange(0, 100)
         self.progress.setValue(0)
         self.eta_label.setText("ETA —")
-        self.convert_button.setEnabled(True)
+        self._set_busy(False)
+        self.summary.setText("Conversion failed")
         self.log.appendPlainText(f"ERROR: {message}")
         QMessageBox.critical(self, "Conversion failed", message)
 
@@ -834,20 +963,25 @@ class MainWindow(QMainWindow):
         self.progress.setRange(0, 100)
         self.progress.setValue(100)
         self.eta_label.setText("Complete")
-        self.convert_button.setEnabled(True)
+        self._set_busy(False)
+        self.completed_output = output_dir.resolve()
+        self.details.setCurrentIndex(0)
+        self.summary.setText("Export complete")
         self.open_output_button.setEnabled(True)
         for _title, filename in PREVIEWS:
             self.preview_labels[filename].set_image(output_dir / filename)
         materials_path = output_dir / "materials.json"
         if materials_path.is_file():
             counts = json.loads(materials_path.read_text(encoding="utf-8"))
+            types = "block type" if len(counts) == 1 else "block types"
+            self.summary.setText(f"{sum(counts.values()):,} blocks   •   {len(counts)} {types}")
             self.material_table.setRowCount(len(counts))
             for row, (block, count) in enumerate(counts.items()):
                 self.material_table.setItem(row, 0, QTableWidgetItem(block))
                 count_item = QTableWidgetItem(f"{count:,}")
                 count_item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
                 self.material_table.setItem(row, 1, count_item)
-            self.material_table.resizeColumnsToContents()
+            self.material_table.resizeColumnToContents(1)
         self.preview_tabs.setCurrentIndex(4)
 
     def _selected_block(self) -> str | None:
@@ -877,9 +1011,8 @@ class MainWindow(QMainWindow):
             self.replacements.setText(", ".join(values))
 
     def _open_output(self) -> None:
-        output = Path(self.output_path.text())
-        output.mkdir(parents=True, exist_ok=True)
-        QDesktopServices.openUrl(QUrl.fromLocalFile(str(output.resolve())))
+        if self.completed_output:
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.completed_output)))
 
 
 def main(argv: list[str] | None = None) -> int:

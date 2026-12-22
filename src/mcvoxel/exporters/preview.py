@@ -6,6 +6,7 @@ from PIL import Image, ImageDraw
 
 from mcvoxel.models import PaletteEntry, Voxel, VoxelModel
 from mcvoxel.block_textures import BlockTexturePack
+from mcvoxel.preview_colors import PREVIEW_BACKGROUND
 
 
 def _block_colors(palette: tuple[PaletteEntry, ...]) -> dict[str, tuple[int, int, int]]:
@@ -33,7 +34,7 @@ def _orthographic(
     ordered = sorted(model.voxels, key=depth, reverse=reverse)
     for voxel in ordered:
         selected.setdefault(key(voxel), voxel)
-    image = Image.new("RGB", (width * scale, height * scale), (238, 240, 243))
+    image = Image.new("RGB", (width * scale, height * scale), PREVIEW_BACKGROUND)
     draw = ImageDraw.Draw(image)
     for (horizontal, y), voxel in selected.items():
         block = voxel.minecraft_block or ""
@@ -47,6 +48,32 @@ def _orthographic(
         else:
             draw.rectangle((x0, y0, x0 + scale - 1, y0 + scale - 1), fill=color)
     return image
+
+
+def _cube_tile(
+    scale: int, color: tuple[int, int, int], texture: Image.Image | None,
+) -> Image.Image:
+    """Project one block onto three faces lit from above and to the left."""
+    size = 2 * scale
+    tile = Image.new("RGBA", (size, size))
+    pixels = texture.convert("RGB").resize((scale, scale), Image.Resampling.NEAREST) if texture else None
+    for x in range(size):
+        # Distance from the centre line determines the diamond's top and bottom.
+        offset = x + 0.5 - scale
+        edge = abs(offset) / 2
+        for y in range(size):
+            if y + 0.5 < edge or y + 0.5 >= size - edge:
+                continue
+            depth = y + 0.5 - (scale - edge)
+            if depth < 0:
+                u, v = int(y + 0.5 + offset / 2), int(y + 0.5 - offset / 2)
+                light = 1.0
+            else:
+                u, v = x % scale, int(depth)
+                light = 0.82 if offset < 0 else 0.62
+            rgb = pixels.getpixel((u, v)) if pixels else color
+            tile.putpixel((x, y), tuple(round(channel * light) for channel in rgb))
+    return tile
 
 
 def _isometric(
@@ -66,20 +93,18 @@ def _isometric(
     max_y = max(item[1] for item in projected)
     margin = scale * 3
     image = Image.new(
-        "RGB", (max_x - min_x + margin * 2 + scale, max_y - min_y + margin * 2 + scale), (238, 240, 243)
+        "RGB", (max_x - min_x + margin * 2, max_y - min_y + margin * 2), PREVIEW_BACKGROUND
     )
-    draw = ImageDraw.Draw(image)
+    tiles = {}
     for px, py, voxel in projected:
         block = voxel.minecraft_block or ""
-        texture = texture_pack.texture(block) if texture_pack else None
         color = colors.get(block) or voxel.source_color or (128, 128, 128)
-        x = px - min_x + margin
-        y = py - min_y + margin
-        if texture is not None:
-            tile = texture.resize((scale + 1, scale + 1), Image.Resampling.NEAREST).convert("RGB")
-            image.paste(tile, (x, y))
-        else:
-            draw.rectangle((x, y, x + scale, y + scale), fill=color)
+        key = (block, color)
+        if key not in tiles:
+            texture = texture_pack.texture(block) if texture_pack else None
+            tiles[key] = _cube_tile(scale, color, texture)
+        tile = tiles[key]
+        image.paste(tile, (px - min_x + margin - scale, py - min_y + margin - scale), tile)
     return image
 
 

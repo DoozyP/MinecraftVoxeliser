@@ -1,269 +1,251 @@
 # Minecraft 3D Model Voxeliser
 
-`minecraft-voxelizer` turns a textured `.glb`, `.gltf`, or `.obj` triangle
-model into a coloured Minecraft build. It normalises and voxelises geometry,
-samples surface textures through mesh UV coordinates, perceptually matches
-those colours to clean full Minecraft blocks, and writes a Sponge Schematic v3.
+Turn a GLB, glTF, OBJ or STL model into a Minecraft Java build. Inspect five
+preview angles, tune the block colours and export a Sponge v3 `.schem` with
+a materials list. Use the desktop app for interactive editing or the command
+line for repeatable conversions.
 
-Geometry cleanup, Litematica output, and Baritone automation remain outside
-the current phase.
+[Try the lighthouse example](#from-obj-to-minecraft-java) or [install from source](#install-from-source).
 
-## Requirements and installation
+![Minecraft Voxeliser desktop interface with model controls and preview](docs/voxeliser.png)
 
-- Python 3.12 or newer
-- Models should be watertight for reliable solid filling
-- OBJ material files and referenced textures should be kept beside the OBJ
+## Install from source
 
-```console
-python -m venv .venv
-.venv\Scripts\activate
-python -m pip install -e ".[test]"
-npm install
+You need **Python 3.12 or newer** with pip. Clone this repository or download
+and extract its ZIP. Run the setup commands from the folder containing
+`pyproject.toml`.
+
+```sh
+git clone https://github.com/DoozyP/MinecraftVoxeliser.git
+cd MinecraftVoxeliser
 ```
 
-On macOS or Linux, activate with `source .venv/bin/activate` instead.
+### Windows PowerShell
 
-`npm install` provides the local glTF Transform decoder used automatically for
-GLB files requiring `KHR_draco_mesh_compression`, including optimized assets
-from the Pokémon 3D API repository. Ordinary GLB, glTF, and OBJ files do not
-need a transcoding pass.
-
-## Usage
-
-```console
-mcvoxel convert input/pikachu.glb --height 45 --output output/pikachu
-```
-
-## Desktop application
-
-Launch the visual interface with:
-
-```console
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -e .
 mcvoxel-gui
 ```
 
-Or run the executable directly from the project environment:
+If you installed a newer Python, substitute its version for `-3.12`. If
+PowerShell blocks activation, run `.\.venv\Scripts\python.exe -m pip install -e .`
+and `.\.venv\Scripts\mcvoxel-gui.exe` directly. Use
+`.\.venv\Scripts\mcvoxel.exe` for CLI commands in that case.
 
-```console
-.venv\Scripts\mcvoxel-gui.exe
+### macOS or Linux
+
+```sh
+python3 --version
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e .
+mcvoxel-gui
 ```
 
-Drop a `.glb`, `.gltf`, `.obj`, or an entire model folder anywhere on the
-window. Folder drops are scanned recursively; if several models are present,
-the app asks which one to open. It validates external glTF buffers and textures
-and OBJ material dependencies before enabling conversion.
+In a new terminal, repeat the activation step before running `mcvoxel-gui`
+or `mcvoxel`. Keep the checkout in place because the install is editable.
 
-The desktop interface provides target height, X/Y/Z rotations, palettes,
-global and material-specific block exclusions, block replacements, live
-conversion logging, five preview angles, material counts, and output-folder
-access. Selecting an exported material enables quick exclusion or replacement
-before regenerating the model.
+**Optional Draco support.** If a GLB requires `KHR_draco_mesh_compression`,
+install Node.js 22 or newer with npm and run `npm ci` in the repository root.
+The app detects the local glTF Transform decoder automatically. You can also
+re-export the model as an uncompressed GLB.
 
-Conversions use a determinate progress bar and display a live ETA. Each stage
-reports its elapsed time, and texture sampling reports processed surface voxels
-and overall completion. Timing history for the last five matching runs is kept
-locally in `output/.mcvoxel-timings.json`, so repeated conversions of the same
-model, height, palette, geometry mode, and preview setting become more accurate.
-The first run uses measured progress and is marked as calculating until enough
-work has completed to estimate the remainder.
+## From OBJ to Minecraft Java
 
-Rigged GLB/glTF models also show a **Pose** panel. Select a bone in the tree,
-adjust its X/Y/Z rotation, and the **Live pose** tab refreshes automatically
-after a short pause. This fast shaded-mesh preview does not voxelise or export
-the model, so it can be used while posing. Generate the normal Minecraft
-preview when the pose is ready. Poses can be
-saved as JSON, loaded onto another copy of the same rig, reset per bone or in
-full, and mirrored from a left bone to its right-side partner. The generated
-schematic uses the posed geometry. OBJ and unrigged models continue to work,
-but do not expose movable bones.
+![Isometric voxel preview of a red and white harbour lighthouse](docs/lighthouse.png)
 
-Uncheck a bone in the hierarchy to hide geometry primarily weighted to that
-bone and all of its descendants. The Live pose preview updates immediately,
-and hidden parts are omitted from the generated schematic. **Show all** restores
-the complete model. Visibility is saved in pose JSON, and the equivalent CLI
-option is repeatable: `--hide-bone "049 LShoulder"`.
+The **harbour lighthouse** is a solid decorative build, 21 blocks wide,
+49 high and 21 deep. Its 7,727 blocks are red, white, grey and yellow
+concrete. The yellow lantern is decorative and does not emit light.
 
-The Live pose camera is interactive: left-drag uses an arcball so the clicked
-point acts like a grab point and rotation begins from the current model pose,
-use the mouse wheel to zoom, right-drag to pan, and double-click to restore the
-default isometric view. Camera movement reuses the cached posed mesh and does
-not reload the model.
-
-Use **Force material** when a small source material (for example an iris) must
-always use one Minecraft block. Enter rules such as
-`Material #37=minecraft:cyan_concrete`. Unlike repeated exclusions, this cannot
-fall through to another unwanted dark or textured block.
-
-Click **Edit…** beside the palette selector to create a reusable custom
-palette visually. Search or filter blocks by category, check only the blocks
-you want the matcher to use, double-click a colour swatch to calibrate it, or
-add/remove blocks. Saved JSON palettes are stored wherever you choose (the
-default is `config/palettes`) and are selected automatically after saving.
-
-This creates:
+**Try it in Minecraft.** Download [lighthouse.schem](examples/lighthouse/lighthouse.schem)
+using GitHub's **Download raw file** button. Copy it to the
+[WorldEdit schematics folder](#place-the-build-with-worldedit). In an open
+area of a test world with WorldEdit installed, run these commands one at a time.
 
 ```text
-output/pikachu/
-  pikachu.schem
-  materials.json
-  materials.csv
-  creative_materials.mcfunction
-  metadata.json
-  preview_front.png
-  preview_back.png
-  preview_left.png
-  preview_right.png
-  preview_iso.png
+//schem load lighthouse
+//paste -a
 ```
 
-The default Minecraft Java data version is `3953` (Minecraft 1.21). Override
-it when targeting a different game version:
+Air is skipped, but the lighthouse can replace existing blocks. Use `//undo`
+immediately if needed.
 
-```console
-mcvoxel convert model.obj --height 60 --output output/model --data-version 3953
+**Recreate it from the OBJ.** Keep [lighthouse.obj](examples/lighthouse/lighthouse.obj)
+and [lighthouse.mtl](examples/lighthouse/lighthouse.mtl) together. The MTL file
+supplies the colours. After installation, open the OBJ in the desktop app,
+set **Height** to 48, choose **Solid (filled)** and **concrete**, then select
+**Generate preview and schematic**. Or run this from the repository root.
+
+```sh
+mcvoxel convert examples/lighthouse/lighthouse.obj --height 48 --palette concrete --output output/lighthouse
 ```
 
-## Model reliability controls
+The importer may report separate components and open edges where the colour
+bands meet. For this model, keep Solid mode and compare the isometric preview
+with the image above. The boundary adds one block to the target height.
+Import `output/lighthouse/lighthouse.schem` using the same commands above.
 
-The converter preserves each material's own texture and UV mapping, filters
-texture samples smoothly, and respects RGBA transparency. Transparent pixels
-fall through to the nearest opaque surface, preventing eye, hair, foliage, and
-decal cards from becoming dark rectangular blocks. **Alpha cutoff** controls
-the transparency threshold (default `16`).
+## Make your first schematic
 
-Choose a geometry mode when a model has gaps, thin parts, or open surfaces:
+1. Launch `mcvoxel-gui` and drag [examples/cube.obj](examples/cube.obj) onto
+   the window. You can also browse for a file or drop a folder and select a
+   model from its contents.
+2. Check the output directory. Use a separate folder for each build because
+   another conversion can overwrite earlier previews and material lists.
+3. Under **Geometry**, set the target height to 16 and choose **Solid**.
+   Under **Block palette**, choose `concrete`. The cube has no texture, so
+   seeing a single block type is expected.
+4. Select **Generate preview and schematic**. Check the preview tabs and
+   **Materials**. If something looks wrong, open **Conversion log** for
+   warnings. The time estimate improves with repeated conversions.
+5. Select **Open output folder** to find `cube.schem`. Generation already
+   saved the file.
 
-- **Solid** fills the model and is best for ordinary character builds.
-- **Shell** keeps only the voxelised surface and avoids joining intentional gaps.
-- **Repair then fill** fixes normals and small holes before producing a solid.
+### Command-line equivalent
 
-The conversion log warns about transparent materials, non-watertight meshes,
-disconnected components, details smaller than one block, and source materials
-that disappear. **Block type limit** can reduce the number of materials needed
-for a build; leave it at Unlimited when colour accuracy matters most.
-
-```console
-mcvoxel convert model.glb --height 60 --voxel-mode shell --alpha-threshold 24 --max-block-types 16 --output output/model
+```sh
+mcvoxel convert examples/cube.obj --height 16 --palette concrete --output output/cube
+mcvoxel convert --help
 ```
 
-Minecraft previews can use real block textures from a Minecraft client JAR or
-resource-pack ZIP. Select one with **Preview textures → Browse…**, or pass
-`--resource-pack path/to/client.jar`. The app automatically discovers locally
-installed JARs and resource packs when possible. It resolves blockstates and
-model texture references, including mod namespaces. If an asset is unavailable,
-the preview uses the voxel's sampled source colour instead of a pink square.
+The CLI writes these files to `output/cube/`.
 
-The Live pose renderer also samples each model triangle's actual texture rather
-than flattening a whole material to one average colour. This preserves markings
-such as Pidgey's light tan feathers and dark brown borders while posing.
+| File | Use |
+| --- | --- |
+| `cube.schem` | Import into a compatible schematic editor. The filename comes from the input model. |
+| `preview_{front,back,left,right,iso}.png` | Inspect the build from five angles. Pass `--no-preview` to skip rendering. |
+| `materials.csv` and `materials.json` | Check how many of each block the build needs. |
+| `creative_materials.mcfunction` | Get one sample of each block type with `give` commands. |
+| `metadata.json` | Check actual dimensions, settings and warnings. |
 
-The default `pokemon` palette is an editable curated set of 165 stable,
-full-cube blocks. It combines concrete, wool, terracotta, planks, stripped
-woods, polished stone, masonry, minerals, quartz, prismarine, Nether shades,
-froglights, moss, mud, resin, cinnabar, sulfur, and waxed copper. It avoids
-noisy workstations, ores, glazed patterns, foliage decay, melting blocks, and
-dangerous blocks. Its source is `config/palettes/pokemon.json`.
+The target height sets the scale. A voxel on each boundary can make the
+result one block taller. Check `metadata.json` before planning a tight fit.
+Review paths in metadata before sharing. The local timing history
+`.mcvoxel-timings.json` lives in the parent of the output directory.
 
-Restrict matching or provide custom JSON:
+### Place the build with WorldEdit
 
-```console
-mcvoxel convert model.obj --height 60 --output output/model --palette concrete
-mcvoxel convert model.obj --height 60 --output output/model --palette my_palette.json
+Use a WorldEdit installation that supports Sponge v3 and a test world
+where you have permission to paste. Back up valuable worlds first.
+
+1. Copy `cube.schem` into `config/worldedit/schematics/` or, on
+   Bukkit/Spigot/Paper, `plugins/WorldEdit/schematics/`. Create the
+   `schematics` folder if needed.
+2. In an open area, run `//schem load cube` and then `//paste -a`.
+   This skips air blocks but can replace existing blocks.
+3. Use `//undo` immediately if the placement is wrong.
+
+See the [WorldEdit clipboard guide](https://worldedit.enginehub.org/en/latest/usage/clipboard/)
+for custom paths and paste options. The exporter defaults to Java data
+version `3953` (1.21). Set `--data-version` to change that tag. Choose
+blocks available in your target game version as changing the tag does
+not convert newer blocks.
+
+## Convert your own model
+
+Replace the paths below with your own files. Quote paths containing spaces.
+
+| Input | Preparation |
+| --- | --- |
+| GLB or glTF | Keep external buffers and textures at their referenced relative paths. Only rigged models support posing. |
+| OBJ | Keep the referenced MTL files and texture images with the model. |
+| ASCII or binary STL | Export STEP or native CAD solids to STL first. STL supplies geometry only and defaults to grey. |
+
+For a sideways CAD export, rotate the model before scaling and assign a
+single block using the source material name `STL`.
+
+```sh
+mcvoxel convert input/model.stl --rotate-x 90 --height 40 --force-block-for-material STL=minecraft:purple_concrete --output output/model-stl
 ```
 
-The built-in `latest-no-gravity` palette is generated from the official
-Minecraft Java 26.2 client assets. It contains 371 textured, full-cube building
-blocks and excludes every gravity-affected family, including sand, red sand,
-gravel, suspicious sand/gravel, all concrete powders, anvils, and dragon eggs.
-It also excludes partial shapes such as slabs, stairs, walls, and fences so the
-schematic dimensions remain reliable:
+### Geometry and colour
 
-```console
-mcvoxel convert model.glb --height 60 --palette latest-no-gravity --output output/model
+- Set a target height of 1–256 blocks. Start small, especially for wide
+  models. Heights above 128 can use substantial memory. Use `--rotate-x`,
+  `--rotate-y` or `--rotate-z` in degrees to align the model with Y up.
+- Use **Solid** for watertight models, **Shell** for thin surfaces or
+  intentional openings, and **Repair then fill** to try fixing normals and
+  small holes. Check warnings for disconnected parts and missing detail.
+- Adjust **Alpha cutoff** (default 16 out of 255) to reveal opaque surfaces
+  behind transparent pixels. Set **Block type limit** to simplify gathering
+  materials, or leave it unlimited for closer colour matching.
+
+```sh
+mcvoxel convert input/model.glb --height 60 --voxel-mode shell --alpha-threshold 24 --max-block-types 16 --output output/shell
 ```
 
-The reproducible generators are `scripts/generate_minecraft_palette.py` and
-`scripts/generate_pokemon_palette.py`; pass the former an official client JAR
-whenever a newer Minecraft release becomes available, then regenerate Pokémon
-from the updated everything palette.
+### Palettes and block rules
 
-Rotate a model before it is centred, scaled, and voxelised. X/Z rotations can
-exchange the source vertical axis with Minecraft's Y axis:
+Start with `pokemon` (default), `latest-no-gravity`, `concrete`, `wool`
+or `terracotta`. The broader `latest-no-gravity` set targets Minecraft Java
+26.2 and skips falling blocks and partial shapes. Select **Edit…** to filter
+blocks, change swatch colours and save a custom JSON palette. Use **Load…**
+or `--palette my_palette.json` to reuse it.
 
-```console
-mcvoxel convert model.glb --height 40 --output output/model --rotate-x 90
-mcvoxel convert model.glb --height 40 --output output/model --rotate-z -90
+Select an exported block to exclude or replace it, then generate again.
+**Force material** assigns a specific block to a source material. Quote
+the entire rule if the material name contains spaces.
+
+```sh
+mcvoxel convert input/model.glb --height 40 --exclude-block minecraft:prismarine --output output/filtered
+mcvoxel convert input/model.glb --height 40 --exclude-block-for-material "Material #37=minecraft:black_wool" --output output/eyes
+mcvoxel convert input/model.glb --height 40 --force-block-for-material "Material #37=minecraft:cyan_concrete" --output output/cyan
 ```
 
-Apply a saved skeletal pose from the command line:
+For textured previews, select a local Minecraft client JAR or resource-pack
+ZIP under **Preview textures** or pass `--resource-pack path/to/client.jar`.
+The app also looks for installed packs and falls back to sampled colours
+when textures are unavailable.
 
-```console
-mcvoxel convert model.glb --height 40 --pose poses/wave.json --output output/model-wave
+### Pose a rigged GLB or glTF
+
+Select a bone under **Pose** and adjust its X/Y/Z rotation. Uncheck a bone
+to hide the geometry it controls and its descendants. **Show all** restores
+visibility. You can reset rotations, mirror paired bones and save the pose
+and visibility as JSON for another copy of the same rig.
+
+In **Live pose**, left-drag to rotate the camera, right-drag to pan, scroll
+to zoom and double-click to reset. This view shows the source mesh. Generate
+again to apply the pose to the schematic.
+
+```sh
+mcvoxel convert input/model.glb --height 40 --pose poses/wave.json --hide-bone "049 LShoulder" --output output/wave
 ```
 
-A pose file contains rotation degrees keyed by the model's bone names:
+Use the exact bone names from your model. Repeat `--hide-bone` for more parts.
 
-```json
-{
-  "name": "Wave",
-  "bones": {
-    "LArm": [0, 0, 35],
-    "LForeArm": [0, 0, 55]
-  }
-}
+## Development
+
+```sh
+python -m pip install -e ".[test]"
+python -m pytest
 ```
 
-The pose loader supports standard dense, zero-initialised, and sparse glTF
-accessors, multiple skins, and vertices without bone weights. This includes
-the differently structured rigs used by Pokémon API models 5, 8, and 9.
+Optional pose integration tests use external rigged models. For Draco-compressed
+fixtures, install Node.js 22 or newer and run `npm ci` before testing. Set
+`MCVOXEL_RIG_MODELS` to the directory containing the expected `5.glb`,
+`8.glb`, `9.glb` and `16.glb` fixtures to run them.
 
-Remove an undesirable match while keeping the rest of a rich palette:
+The converter combines scene instances, centres the mesh on X/Z, aligns its
+base to Y=0 and scales it uniformly. It voxelises the geometry, samples
+surface colours using UVs and matches them to blocks in Lab colour space.
+The exporter writes gzip-compressed Sponge v3 NBT with block data in
+`x + z * width + y * width * length` order.
 
-```console
-mcvoxel convert model.glb --height 40 --output output/model --exclude-block minecraft:prismarine
-```
+See [scripts](scripts/) for the palette generators and
+[src/mcvoxel/data](src/mcvoxel/data/) for bundled palettes.
 
-For multi-material models, exclude a block only from a named source material:
+## Example credits
 
-```console
-mcvoxel convert model.gltf --height 40 --output output/model \
-  --exclude-block-for-material Material_63=minecraft:prismarine
-```
+[**Tangela**](https://sketchfab.com/3d-models/tangela-e0ba16a9cae94102bdb92507fbc452e2)
+by [nguyenlouis32](https://sketchfab.com/nguyenlouis32) is credited in
+`examples/scene.gltf` under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Example assets have separate terms from the code. Check the relevant
+permissions before redistributing a model or its converted build.
 
-Heights above 128 can consume substantial memory. The MVP rejects heights
-above 256. Input orientation is preserved; rotate the source in a 3D editor if
-its Y axis is not vertical.
+## License
 
-## Pipeline
-
-The implementation keeps each stage independent:
-
-```text
-model import -> normalisation -> voxelisation -> UV colour sampling -> Lab palette matching -> export
-```
-
-All scene mesh instances are transformed into scene coordinates and combined.
-The lowest point is moved to Y=0, the model is centred on X/Z, and a single
-uniform scale is applied. Voxel coordinates are then translated into positive
-schematic coordinates.
-
-## Schematic format notes
-
-The exporter targets Sponge Schematic v3. Its root contains a `Schematic`
-compound; block palette and varint data are nested under `Blocks`; block data
-uses `x + z * width + y * width * length` order; and the final NBT is gzip
-compressed. Output gzip timestamps are fixed so identical inputs and settings
-produce identical bytes.
-
-The Minecraft `DataVersion` is game-version-specific and therefore exposed as
-a CLI setting instead of being embedded throughout the exporter.
-
-## Tests
-
-```console
-pytest
-```
-
-Tests cover uniform scaling, ground alignment, coordinate bounds, approximate
-cube dimensions, schematic structure and dimensions, material/block counts,
-colour conversion, texture sampling, and deterministic output.
+The [MIT License](LICENSE) covers the code. Third-party example assets retain their own terms.

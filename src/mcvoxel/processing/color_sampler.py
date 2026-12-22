@@ -81,7 +81,7 @@ def _material_fallback(mesh: trimesh.Trimesh) -> tuple[int, int, int]:
 
 
 def _sample_texture_bilinear(image: Image.Image, uv: np.ndarray) -> np.ndarray:
-    texture = np.asarray(image.convert("RGBA"), dtype=np.float64)
+    texture = np.asarray(image.convert("RGBA"))
     height, width = texture.shape[:2]
     px = np.mod(uv[:, 0], 1.0) * (width - 1)
     py = (1.0 - np.mod(uv[:, 1], 1.0)) * (height - 1)
@@ -109,15 +109,26 @@ def _sample_triangle_colors(
     textured = np.zeros(len(closest), dtype=bool)
     if face_uv is not None and material_indices is not None:
         sampled_uv = np.einsum("ij,ijk->ik", barycentric, np.asarray(face_uv)[triangle_ids])
+        valid_uv = np.isfinite(sampled_uv).all(axis=1)
         sampled_materials = np.asarray(material_indices)[triangle_ids]
         for material_index in np.unique(sampled_materials):
             image = textures.get(int(material_index))
-            selected = sampled_materials == material_index
-            if image is None or not np.isfinite(sampled_uv[selected]).all():
+            selected = (sampled_materials == material_index) & valid_uv
+            if image is None or not np.any(selected):
                 continue
             sampled = _sample_texture_bilinear(image, sampled_uv[selected])
             colors[selected] = sampled[:, :3]
             alpha[selected] = sampled[:, 3]
+            textured[selected] = True
+
+    material_colors = mesh.metadata.get("source_material_colors", {})
+    if material_indices is not None:
+        sampled_materials = np.asarray(material_indices)[triangle_ids]
+        for material_index in np.unique(sampled_materials):
+            if int(material_index) not in material_colors:
+                continue
+            selected = (sampled_materials == material_index) & ~textured
+            colors[selected] = material_colors[int(material_index)]
             textured[selected] = True
 
     uv = getattr(mesh.visual, "uv", None)
@@ -127,9 +138,12 @@ def _sample_triangle_colors(
         selected = ~textured
         vertex_uv = np.asarray(uv, dtype=np.float64)[face_vertices[selected]]
         sampled_uv = np.einsum("ij,ijk->ik", barycentric[selected], vertex_uv)
-        sampled = _sample_texture_bilinear(image, sampled_uv)
-        colors[selected], alpha[selected] = sampled[:, :3], sampled[:, 3]
-        textured[selected] = True
+        valid_uv = np.isfinite(sampled_uv).all(axis=1)
+        if np.any(valid_uv):
+            indices = np.flatnonzero(selected)[valid_uv]
+            sampled = _sample_texture_bilinear(image, sampled_uv[valid_uv])
+            colors[indices], alpha[indices] = sampled[:, :3], sampled[:, 3]
+            textured[indices] = True
 
     vertex_colors = getattr(mesh.visual, "vertex_colors", None)
     if vertex_colors is not None and len(vertex_colors) == len(mesh.vertices):
@@ -141,7 +155,73 @@ def _sample_triangle_colors(
         textured[selected] = True
 
     colors[~textured] = _material_fallback(mesh)
+    # A normal map contains fine relief that disappears when geometry becomes
+    # blocks. Convert its tangent-space slope into restrained light/dark colour
+    # variation so cracks and sculpted contours remain visible.
+    normal_textures = mesh.metadata.get("source_normal_textures", {})
+    if face_uv is not None and material_indices is not None and normal_textures:
+        sampled_uv = np.einsum("ij,ijk->ik", barycentric, np.asarray(face_uv)[triangle_ids])
+        valid_uv = np.isfinite(sampled_uv).all(axis=1)
+        sampled_materials = np.asarray(material_indices)[triangle_ids]
+        tangent_light = np.asarray((0.35, -0.35, 0.87), dtype=np.float64)
+        tangent_light /= np.linalg.norm(tangent_light)
+        neutral = tangent_light[2]
+        adjusted = colors.astype(np.float64)
+        for material_index in np.unique(sampled_materials):
+            image = normal_textures.get(int(material_index))
+            selected = (sampled_materials == material_index) & valid_uv
+            if image is None or not np.any(selected):
+                continue
+            normal_rgb = _sample_texture_bilinear(image, sampled_uv[selected])[:, :3].astype(np.float64)
+            normals = normal_rgb / 127.5 - 1.0
+            lengths = np.linalg.norm(normals, axis=1, keepdims=True)
+            normals = np.divide(normals, lengths, out=np.zeros_like(normals), where=lengths > 1e-9)
+            relief = normals @ tangent_light - neutral
+            factor = np.clip(np.exp(relief * 0.65), 0.58, 1.45)
+            adjusted[selected] *= factor[:, None]
+        colors = np.clip(np.rint(adjusted), 0, 255).astype(np.uint8)
     return colors, alpha
+
+
+# Trimesh's exact search allocates arrays for every point/face pair.
+_MAX_POINT_FACE_PAIRS = 500_000
+_INDEXED_FACE_THRESHOLD = 100_000
+
+
+def _closest_points_exact(
+    mesh: trimesh.Trimesh, points: np.ndarray
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    step = max(1, _MAX_POINT_FACE_PAIRS // len(mesh.faces))
+    if len(points) <= step:
+        return trimesh.proximity.closest_point_naive(mesh, points)
+    chunks = [
+        trimesh.proximity.closest_point_naive(mesh, points[start : start + step])
+        for start in range(0, len(points), step)
+    ]
+    closest, distances, ids = zip(*chunks, strict=True)
+    return np.concatenate(closest), np.concatenate(distances), np.concatenate(ids)
+
+
+def _closest_points_indexed(
+    mesh: trimesh.Trimesh, points: np.ndarray, face_tree: cKDTree, candidates: int = 32
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Approximate nearest surface using exact tests on spatially nearby faces."""
+    count = min(candidates, len(mesh.faces))
+    _centre_distance, face_ids = face_tree.query(points, k=count, workers=1)
+    face_ids = np.asarray(face_ids, dtype=np.int64).reshape(len(points), count)
+    repeated = np.repeat(points, count, axis=0)
+    candidate_triangles = np.asarray(mesh.triangles)[face_ids.reshape(-1)]
+    closest = trimesh.triangles.closest_point(candidate_triangles, repeated).reshape(
+        len(points), count, 3
+    )
+    distance_squared = np.sum((closest - points[:, None, :]) ** 2, axis=2)
+    selected = np.argmin(distance_squared, axis=1)
+    rows = np.arange(len(points))
+    return (
+        closest[rows, selected],
+        np.sqrt(distance_squared[rows, selected]),
+        face_ids[rows, selected],
+    )
 
 
 def sample_model_colors(
@@ -182,9 +262,13 @@ def sample_model_colors(
         if len(opaque_face_ids)
         else None
     )
+    opaque_tree = None
     for start in range(0, len(points), batch_size):
         batch = points[start : start + batch_size]
-        closest, _distance, triangle_ids = trimesh.proximity.closest_point_naive(mesh, batch)
+        if len(mesh.faces) > _INDEXED_FACE_THRESHOLD:
+            closest, _distance, triangle_ids = _closest_points_indexed(mesh, batch, face_tree)
+        else:
+            closest, _distance, triangle_ids = _closest_points_exact(mesh, batch)
         closest, triangle_ids = _prefer_visible_triangles(
             mesh,
             batch,
@@ -196,9 +280,16 @@ def sample_model_colors(
         colors, alpha = _sample_triangle_colors(mesh, closest, triangle_ids)
         transparent = alpha < alpha_threshold
         if np.any(transparent) and opaque_mesh is not None:
-            fallback_closest, _fallback_distance, fallback_ids = trimesh.proximity.closest_point_naive(
-                opaque_mesh, batch[transparent]
-            )
+            if len(opaque_mesh.faces) > _INDEXED_FACE_THRESHOLD:
+                if opaque_tree is None:
+                    opaque_tree = cKDTree(opaque_mesh.triangles_center)
+                fallback_closest, _, fallback_ids = _closest_points_indexed(
+                    opaque_mesh, batch[transparent], opaque_tree
+                )
+            else:
+                fallback_closest, _, fallback_ids = _closest_points_exact(
+                    opaque_mesh, batch[transparent]
+                )
             original_ids = opaque_face_ids[fallback_ids]
             fallback_colors, _fallback_alpha = _sample_triangle_colors(
                 mesh, fallback_closest, original_ids

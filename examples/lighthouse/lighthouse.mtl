@@ -1,0 +1,11 @@
+newmtl slate
+Kd 0.22 0.24 0.27
+
+newmtl red
+Kd 0.60 0.14 0.13
+
+newmtl white
+Kd 0.85 0.86 0.84
+
+newmtl gold
+Kd 0.98 0.76 0.15

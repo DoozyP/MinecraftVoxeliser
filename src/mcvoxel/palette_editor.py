@@ -22,11 +22,13 @@ from PySide6.QtWidgets import (
 )
 
 from mcvoxel.models import PaletteEntry, load_palette, save_palette
+from mcvoxel.theme import apply_dark_theme
 
 
 class PaletteEditorDialog(QDialog):
     def __init__(self, palette: str = "pokemon", parent=None) -> None:  # type: ignore[no-untyped-def]
         super().__init__(parent)
+        apply_dark_theme()
         self.setWindowTitle("Minecraft block palette editor")
         self.resize(820, 650)
         self.saved_path: Path | None = None
@@ -77,6 +79,7 @@ class PaletteEditorDialog(QDialog):
             controls.addWidget(button)
         controls.addStretch(1)
         save_button = QPushButton("Save palette as…")
+        save_button.setObjectName("generate")
         save_button.setDefault(True)
         save_button.clicked.connect(self._save)
         controls.addWidget(save_button)

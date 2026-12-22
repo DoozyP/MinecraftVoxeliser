@@ -7,6 +7,8 @@ import trimesh
 from PySide6.QtCore import QPointF
 from PySide6.QtGui import QColor, QImage, QPainter, QPen, QPolygonF
 
+from mcvoxel.preview_colors import PREVIEW_BACKGROUND
+
 
 def camera_rotation(yaw_degrees: float = 32.0, pitch_degrees: float = -12.0) -> np.ndarray:
     yaw, pitch = math.radians(yaw_degrees), math.radians(pitch_degrees)
@@ -57,7 +59,7 @@ def render_pose_preview(
 ) -> QImage:
     """Render a quick shaded isometric mesh preview without OpenGL."""
     image = QImage(width, height, QImage.Format.Format_RGB32)
-    image.fill(QColor("#eef0f3"))
+    image.fill(QColor(PREVIEW_BACKGROUND))
     if mesh.is_empty or not len(mesh.faces):
         return image
 

@@ -27,7 +27,7 @@ def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="mcvoxel")
     subparsers = parser.add_subparsers(dest="command", required=True)
     convert = subparsers.add_parser("convert", help="Convert a 3D model to .schem")
-    convert.add_argument("input", type=Path, help="Input .glb, .gltf, or .obj model")
+    convert.add_argument("input", type=Path, help="Input .glb, .gltf, .obj, or .stl model")
     convert.add_argument("--height", type=int, required=True, help="Target block height")
     convert.add_argument("--output", type=Path, required=True, help="Output directory")
     convert.add_argument("--rotate-x", type=float, default=0.0, help="X-axis rotation in degrees")

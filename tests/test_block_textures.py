@@ -6,7 +6,7 @@ import zipfile
 from PIL import Image
 
 from mcvoxel.block_textures import BlockTexturePack
-from mcvoxel.exporters.preview import _orthographic
+from mcvoxel.exporters.preview import _isometric, _orthographic
 from mcvoxel.models import VoxelModel
 
 
@@ -31,3 +31,21 @@ def test_unknown_preview_block_uses_source_colour_not_pink() -> None:
     model = replace(model, voxels=(voxel,))
     image = _orthographic(model, {}, axis="z", reverse=True, scale=1)
     assert image.getpixel((0, 0)) == (42, 84, 126)
+
+
+def test_isometric_preview_shades_three_faces_of_a_plain_block() -> None:
+    model = VoxelModel.from_positions([(0, 0, 0)], "cube.obj")
+    image = _isometric(model, {})
+    colours = {colour for _, colour in image.getcolors()}
+    colours.discard(image.getpixel((0, 0)))
+    assert len(colours) == 3
+    assert (128, 128, 128) in colours
+
+
+def test_preview_background_matches_forest_workspace() -> None:
+    model = VoxelModel.from_positions([(0, 0, 0), (1, 1, 1)], "test.obj")
+    for axis in ("x", "z"):
+        for reverse in (True, False):
+            image = _orthographic(model, {}, axis=axis, reverse=reverse)
+            assert image.getpixel((0, 0)) == (16, 23, 17)
+    assert _isometric(model, {}).getpixel((0, 0)) == (16, 23, 17)

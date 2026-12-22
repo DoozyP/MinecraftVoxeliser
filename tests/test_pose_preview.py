@@ -10,7 +10,8 @@ def test_pose_preview_renders_mesh_to_image() -> None:
     image = render_pose_preview(mesh, 320, 240)
     assert image.width() == 320
     assert image.height() == 240
-    assert image.pixelColor(160, 120).name() != "#eef0f3"
+    assert image.pixelColor(0, 0).name() == "#101711"
+    assert image.pixelColor(160, 120) != image.pixelColor(0, 0)
 
 
 def test_pose_preview_camera_changes_projection() -> None:
