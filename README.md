@@ -54,7 +54,18 @@ re-export the model as an uncompressed GLB.
 
 ## From OBJ to Minecraft Java
 
+![Red and white lighthouse on a rocky headland overlooking a wooded cove in Minecraft Java](docs/lighthouse-minecraft.jpg)
+
+*The [lighthouse schematic](examples/lighthouse/lighthouse.schem) in Minecraft Java 26.2,
+placed with WorldEdit 7.4.5 on a stony shore. This screenshot uses Complementary
+Reimagined 5.8.1 shaders. You can import the build without shaders.*
+
+<details>
+<summary>Compare the Voxeliser preview</summary>
+
 ![Isometric voxel preview of a red and white harbour lighthouse](docs/lighthouse.png)
+
+</details>
 
 The **harbour lighthouse** is a solid decorative build, 21 blocks wide,
 49 high and 21 deep. Its 7,727 blocks are red, white, grey and yellow
@@ -66,7 +77,7 @@ using GitHub's **Download raw file** button. Copy it to the
 area of a test world with WorldEdit installed, run these commands one at a time.
 
 ```text
-//schem load lighthouse
+//schem load lighthouse.schem
 //paste -a
 ```
 
@@ -134,7 +145,7 @@ where you have permission to paste. Back up valuable worlds first.
 1. Copy `cube.schem` into `config/worldedit/schematics/` or, on
    Bukkit/Spigot/Paper, `plugins/WorldEdit/schematics/`. Create the
    `schematics` folder if needed.
-2. In an open area, run `//schem load cube` and then `//paste -a`.
+2. In an open area, run `//schem load cube.schem` and then `//paste -a`.
    This skips air blocks but can replace existing blocks.
 3. Use `//undo` immediately if the placement is wrong.
 
