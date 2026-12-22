@@ -1,0 +1,75 @@
+name: Bug report
+description: Report a crash, error or unexpected app behaviour.
+title: '[Bug] '
+labels:
+- bug
+body:
+- type: markdown
+  attributes:
+    value: Please [check existing issues](https://github.com/DoozyP/MinecraftVoxeliser/issues) first.
+      This report is public. Remove personal paths, usernames and secrets. Only attach files you have
+      permission to share.
+- type: textarea
+  id: problem
+  attributes:
+    label: What went wrong?
+  validations:
+    required: true
+- type: textarea
+  id: expected
+  attributes:
+    label: What did you expect?
+  validations:
+    required: true
+- type: textarea
+  id: steps
+  attributes:
+    label: Steps to reproduce
+    description: List the actions in order or paste the command with any private paths removed.
+  validations:
+    required: true
+- type: dropdown
+  id: os
+  attributes:
+    label: Operating system
+    options:
+    - Windows
+    - macOS
+    - Linux
+    - Other
+  validations:
+    required: true
+- type: input
+  id: version
+  attributes:
+    label: Voxeliser version
+    description: Give the version, commit or approximate download date.
+  validations:
+    required: true
+- type: dropdown
+  id: format
+  attributes:
+    label: Model format
+    options:
+    - OBJ
+    - GLB
+    - glTF
+    - STL
+    - Other
+    - No model involved
+  validations:
+    required: true
+- type: input
+  id: minecraft
+  attributes:
+    label: Minecraft Java and WorldEdit versions
+    description: If you have not imported the build, enter “Not imported”.
+  validations:
+    required: true
+- type: textarea
+  id: evidence
+  attributes:
+    label: Screenshots or error messages
+    description: Include the relevant part of the conversion log or terminal output, if available.
+  validations:
+    required: false

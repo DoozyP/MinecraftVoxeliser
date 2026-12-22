@@ -1,0 +1,91 @@
+name: Conversion issue
+description: Report missing geometry, incorrect colours or a schematic that fails to import.
+title: '[Conversion] '
+labels:
+- bug
+body:
+- type: markdown
+  attributes:
+    value: Please [check existing issues](https://github.com/DoozyP/MinecraftVoxeliser/issues) first.
+      This report is public. Remove personal paths, usernames and secrets. Only attach files you have
+      permission to share.
+- type: textarea
+  id: result
+  attributes:
+    label: What looks wrong?
+    description: Describe the expected result and what you see instead.
+  validations:
+    required: true
+- type: dropdown
+  id: stage
+  attributes:
+    label: Where does the issue first appear?
+    options:
+    - Model loading or live pose
+    - Voxel preview
+    - Schematic export
+    - Minecraft or WorldEdit import
+    - Unsure
+  validations:
+    required: true
+- type: dropdown
+  id: format
+  attributes:
+    label: Model format
+    options:
+    - OBJ
+    - GLB
+    - glTF
+    - STL
+    - Other
+    - No model involved
+  validations:
+    required: true
+- type: textarea
+  id: settings
+  attributes:
+    label: Conversion settings
+    description: Include height, geometry mode, palette and any rotations, pose or block rules. A CLI
+      command also works.
+  validations:
+    required: true
+- type: textarea
+  id: steps
+  attributes:
+    label: Steps to reproduce
+    description: List the actions in order or paste the command with any private paths removed.
+  validations:
+    required: true
+- type: dropdown
+  id: os
+  attributes:
+    label: Operating system
+    options:
+    - Windows
+    - macOS
+    - Linux
+    - Other
+  validations:
+    required: true
+- type: input
+  id: version
+  attributes:
+    label: Voxeliser version
+    description: Give the version, commit or approximate download date.
+  validations:
+    required: true
+- type: input
+  id: minecraft
+  attributes:
+    label: Minecraft Java and WorldEdit versions
+    description: If you have not imported the build, enter “Not imported”.
+  validations:
+    required: true
+- type: textarea
+  id: comparison
+  attributes:
+    label: Comparison or sample
+    description: If possible, add a source screenshot and a preview or in-game screenshot. A small reproducible
+      model is helpful.
+  validations:
+    required: false

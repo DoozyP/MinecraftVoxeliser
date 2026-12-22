@@ -9,6 +9,18 @@ line for repeatable conversions.
 
 ![Minecraft Voxeliser desktop interface with model controls and preview](docs/voxeliser.png)
 
+## Help and feedback
+
+[![Report a bug](docs/feedback/bug.svg)](https://github.com/DoozyP/MinecraftVoxeliser/issues/new?template=bug.yml)
+[![Request a feature](docs/feedback/feature.svg)](https://github.com/DoozyP/MinecraftVoxeliser/issues/new?template=feature.yml)
+[![Report a conversion issue](docs/feedback/conversion.svg)](https://github.com/DoozyP/MinecraftVoxeliser/issues/new?template=conversion.yml)
+[![Get help](docs/feedback/help.svg)](https://github.com/DoozyP/MinecraftVoxeliser/issues/new?template=help.yml)
+
+[Search existing issues](https://github.com/DoozyP/MinecraftVoxeliser/issues) or
+choose **Help & feedback** in the desktop app to open one of these forms.
+GitHub requires sign-in to submit. Reports are public, so remove personal paths
+and sensitive information from screenshots and logs.
+
 ## Install from source
 
 You need **Python 3.12 or newer** with pip. Clone this repository or download

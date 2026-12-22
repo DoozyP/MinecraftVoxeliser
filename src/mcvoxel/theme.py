@@ -74,6 +74,14 @@ QComboBox QAbstractItemView { background: #1b261e; border: 1px solid #435748; pa
 QComboBox QAbstractItemView::item { padding: 6px; min-height: 19px; }
 QPushButton { background: #2b3b30; color: #eff6e9; padding: 7px 11px;
     border: 1px solid #435748; border-radius: 6px; font-weight: 600; }
+QPushButton::menu-indicator {
+    image: url("@icons/down.svg"); width: 14px; height: 14px;
+    subcontrol-position: center right; right: 7px;
+}
+QPushButton:has-menu { padding-right: 28px; }
+QMenu { background: #1b261e; color: #eff6e9; border: 1px solid #435748; padding: 4px; }
+QMenu::item { padding: 8px 14px; border-radius: 4px; }
+QMenu::item:selected { background: #344c38; color: #a5dd68; }
 QPushButton:hover, QPushButton:focus { background: #344c38; border-color: #a5dd68; }
 QPushButton:pressed { background: #407638; }
 QPushButton#generate { background: #a5dd68; color: #101711; border-color: #a5dd68; padding: 10px; }

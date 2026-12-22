@@ -89,3 +89,39 @@ def test_dark_theme_controls_respond_across_button_height() -> None:
     combo.hidePopup()
     window.close()
     app.processEvents()
+
+
+def test_feedback_actions_match_readme_and_github_forms(monkeypatch) -> None:
+    app = QApplication.instance() or QApplication([])
+    window = MainWindow()
+    window._set_model(Path("examples/cube.obj"))
+    opened = []
+    monkeypatch.setattr(
+        "mcvoxel.gui.QDesktopServices.openUrl", lambda url: opened.append(url.toString()) or True
+    )
+    readme = Path("README.md").read_text(encoding="utf-8")
+    actions = window.feedback_button.menu().actions()
+    assert len(actions) == 4
+    for action, key in zip(actions, ("bug", "feature", "conversion", "help"), strict=True):
+        action.trigger()
+        url = f"https://github.com/DoozyP/MinecraftVoxeliser/issues/new?template={key}.yml"
+        assert opened.pop() == url
+        assert f"[![{action.text()}](docs/feedback/{key}.svg)]({url})" in readme
+        assert Path(f"docs/feedback/{key}.svg").is_file()
+        assert Path(f".github/ISSUE_TEMPLATE/{key}.yml").is_file()
+    window.close()
+    app.processEvents()
+
+
+def test_feedback_shows_link_if_browser_cannot_open(monkeypatch) -> None:
+    app = QApplication.instance() or QApplication([])
+    window = MainWindow()
+    warnings = []
+    monkeypatch.setattr("mcvoxel.gui.QDesktopServices.openUrl", lambda url: False)
+    monkeypatch.setattr(
+        "mcvoxel.gui.QMessageBox.warning", lambda parent, title, text: warnings.append(text)
+    )
+    window.feedback_button.menu().actions()[0].trigger()
+    assert "https://github.com/DoozyP/MinecraftVoxeliser/issues/new?template=bug.yml" in warnings[0]
+    window.close()
+    app.processEvents()

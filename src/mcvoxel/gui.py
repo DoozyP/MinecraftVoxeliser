@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QMainWindow,
+    QMenu,
     QMessageBox,
     QPlainTextEdit,
     QProgressBar,
@@ -298,6 +299,21 @@ class MainWindow(QMainWindow):
         header.addStretch()
         self.summary = QLabel("Drop a model or folder to start")
         header.addWidget(self.summary)
+        header.addSpacing(8)
+        self.feedback_button = QPushButton("Help && feedback")
+        self.feedback_button.setToolTip("Open a public issue form on GitHub in your browser")
+        menu = QMenu(self.feedback_button)
+        for label, filename in (
+            ("Report a bug", "bug.yml"),
+            ("Request a feature", "feature.yml"),
+            ("Report a conversion issue", "conversion.yml"),
+            ("Get help", "help.yml"),
+        ):
+            action = menu.addAction(label)
+            action.setData(filename)
+        menu.triggered.connect(lambda action: self._open_issue_form(action.data()))
+        self.feedback_button.setMenu(menu)
+        header.addWidget(self.feedback_button)
         layout.addLayout(header)
         self.inputs = input_group = QGroupBox()
         input_layout = QGridLayout(input_group)
@@ -1009,6 +1025,14 @@ class MainWindow(QMainWindow):
             values = list(self._comma_values(self.replacements.text()))
             values.append(f"{block}={replacement.strip()}")
             self.replacements.setText(", ".join(values))
+
+    def _open_issue_form(self, filename: str) -> None:
+        url = QUrl(f"https://github.com/DoozyP/MinecraftVoxeliser/issues/new?template={filename}")
+        if not QDesktopServices.openUrl(url):
+            QMessageBox.warning(
+                self, "Unable to open GitHub",
+                f"Copy this address into your browser to open the form:\n\n{url.toString()}",
+            )
 
     def _open_output(self) -> None:
         if self.completed_output:
